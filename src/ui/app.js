@@ -1,0 +1,520 @@
+import {openGuitar} from './input.js';
+import looperWorklet from 'worklet:../core/looper-worklet.js';
+import {createEngine, moduleUrl, CABS} from './engine.js';
+import {AMPS, ampById} from '../core/amps.js';
+import {BUILTINS, complete} from '../core/presets.js';
+import {PATTERNS, renderBar} from '../core/drums.js';
+import {encodeWav} from '../core/wav.js';
+import * as store from './store.js';
+import './nav.jsx';
+import {renderModules} from './paper.js';
+import {createCharacters} from './guitarist.js';
+import {createSketch} from './sketch.js';
+import {PAGES, PEDALS} from '../core/notebook.js';
+import pageBrick from '../../assets/carnet/page-brick.webp';
+import gilmourSprite from '../../assets/carnet/guitarist-gilmour.webp';
+import brickSprite from '../../assets/carnet/brick.webp';
+import tvSprite from '../../assets/carnet/tv.webp';
+import {turnPage, isTurning} from './turn.js';
+import {renderChooser} from './chooser.js';
+import pageHome from '../../assets/carnet/page-home.webp';
+import pageHomeTall from '../../assets/carnet/page-home-tall.webp';
+import pageGod from '../../assets/carnet/page-god.webp';
+import vaiSprite from '../../assets/carnet/guitarist-vai.webp';
+import angelSprite from '../../assets/carnet/angel.webp';
+import pageDoor from '../../assets/carnet/page-door.webp';
+import slashSprite from '../../assets/carnet/guitarist-slash.webp';
+import doorSprite from '../../assets/carnet/door.webp';
+import pageMoney from '../../assets/carnet/page-money.webp';
+import knopflerSprite from '../../assets/carnet/guitarist-knopfler.webp';
+import paperTexture from '../../assets/carnet/paper.webp';
+import tape from '../../assets/carnet/masking-tape.webp';
+import kraftCard from '../../assets/carnet/card-kraft.webp';
+import roseCard from '../../assets/carnet/card-rose.webp';
+import oliveCard from '../../assets/carnet/card-olive.webp';
+import moutardeCard from '../../assets/carnet/card-moutarde.webp';
+import bleuCard from '../../assets/carnet/card-bleu.webp';
+import vertCard from '../../assets/carnet/card-vert.webp';
+
+const $ = id => document.getElementById(id);
+const frames = list => list.map(([x, y, w, h]) => ({x, y, w, h}));
+// The drawings of each page.
+const ART = {
+  money: {background: pageMoney, guitar: {url: knopflerSprite, frames: frames([[0, 0, 477, 594], [481, 0, 477, 576], [0, 598, 477, 583], [481, 598, 477, 549]])},
+    // The sidekick of a page jumps on hard attacks.
+    startled: {url: tvSprite, size: [480, 320], frames: frames([[74, 132, 476, 378], [688, 131, 496, 373], [46, 694, 530, 446], [647, 742, 568, 397]]), label: 'Un livreur et sa télévision, qui trébuchent aux attaques'}},
+  gilmour: {background: pageBrick, guitar: {url: gilmourSprite, frames: frames([[0, 0, 470, 581], [474, 0, 470, 549], [0, 585, 470, 572], [474, 585, 470, 546]])},
+    startled: {url: brickSprite, size: [256, 256], frames: frames([[159, 158, 276, 370], [736, 87, 391, 440], [133, 686, 371, 477], [688, 801, 429, 367]]), label: 'Une petite brique qui sursaute aux attaques'}},
+  vai: {background: pageGod, guitar: {url: vaiSprite, frames: frames([[167, 8, 412, 588], [760, 30, 433, 566], [75, 636, 481, 597], [743, 687, 472, 544]])},
+    startled: {url: angelSprite, size: [256, 256], frames: frames([[190, 49, 249, 513], [722, 98, 405, 461], [111, 631, 375, 569], [746, 716, 358, 495]]), label: 'Un petit ange qui perd son auréole aux attaques'}},
+  slash: {background: pageDoor, guitar: {url: slashSprite, frames: frames([[160, 5, 383, 600], [750, 22, 407, 582], [70, 627, 476, 610], [741, 677, 452, 559]])},
+    startled: {url: doorSprite, size: [256, 256], frames: frames([[153, 94, 341, 445], [736, 85, 370, 458], [122, 657, 373, 558], [744, 702, 364, 469]]), label: 'La porte du paradis, qui s’ouvre en sursaut aux attaques'}},
+};
+const HK = /hughes|kettner|tubemeister|grandmeister|\bh ?& ?k\b/i;
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const local = {
+  get: k => { try { return localStorage.getItem('sg.' + k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem('sg.' + k, v); } catch {} },
+};
+let ctx, engine, looper, live, meterTimer;
+let saved = [], files = [], current = structuredClone(complete(BUILTINS[0]));
+let status = {state: 'stopped', pos: 0, length: 0, beat: 1, has: Array(6).fill(false), undo: Array(6).fill(false), rec: null};
+const tracks = Array.from({length: 6}, () => ({data: null, gain: 1, mute: false, solo: false, sound: ''}));
+let selected = 0, msgTimer, takeWaiters = [];
+
+function say(text, ms = 5000) {
+  $('msg').textContent = text; $('msg').style.display = 'block';
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => $('msg').style.display = 'none', ms);
+}
+const send = (cmd, ...args) => looper?.port.postMessage({cmd, args});
+
+// ---------- audio ----------
+async function start() {
+  $('start').disabled = true;
+  try {
+    // The captures were made at 48 kHz.
+    ctx ??= new AudioContext({latencyHint: 0, sampleRate: 48000});
+    await ctx.resume();
+    if (!engine) {
+      engine = await createEngine(ctx, async id => (await store.get('files', id))?.data ?? null);
+      await ctx.audioWorklet.addModule(moduleUrl(looperWorklet));
+      looper = new AudioWorkletNode(ctx, 'looper', {outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit'});
+      looper.port.onmessage = onLooper;
+      engine.output.connect(ctx.destination);
+      engine.output.connect(looper);
+      looper.connect(ctx.destination);
+    }
+    await openInput(local.get('input'));
+    await listDevices();
+    // An iRig first, otherwise any guitar interface that names itself as USB.
+    const guitarIn = list => list.find(o => /irig/i.test(o.text)) ?? list.find(o => /usb|interface/i.test(o.text));
+    const irig = guitarIn([...$('in').options]);
+    if (irig && !local.get('input')) { $('in').value = irig.value; await openInput(irig.value); }
+    await listDevices();
+    const irigOut = guitarIn([...$('out').options]);
+    const output = local.get('output') ?? irigOut?.value;
+    if (output) await setOutput(output);
+    const floor = local.get('noise');
+    engine.noise({hum: $('hum').checked, floorDb: floor === null ? null : Number(floor)});
+    pushSettings();
+    await applyPreset();
+    document.body.classList.remove('locked');
+    $('start').textContent = 'Guitare branchée ✓';
+    keepAwake();
+    navigator.mediaDevices.ondevicechange = listDevices;
+    showLatency();
+  } catch (e) {
+    console.error(e);
+    $('start').disabled = false;
+    say(e.name === 'NotAllowedError' ? 'Chrome n’a pas accès au micro : cliquez sur l’icône à gauche de l’adresse et autorisez-le, puis réessayez.' : 'Impossible de démarrer : ' + e.message, 15000);
+  }
+}
+async function openInput(deviceId) {
+  live?.close();
+  live = await openGuitar(ctx, {deviceId, channel: Number($('channel').value),
+    onEnded: () => { say('Interface débranchée. Rebranchez-la puis cliquez sur « Rebrancher ».', 15000); $('start').disabled = false; $('start').textContent = 'Rebrancher'; }});
+  live.output.connect(engine.input);
+  live.setGainDb(Number($('ingain').value));
+  clearInterval(meterTimer);
+  const buf = new Float32Array(live.meter.fftSize);
+  meterTimer = setInterval(() => {
+    live.meter.getFloatTimeDomainData(buf);
+    const peak = buf.reduce((m, v) => Math.max(m, Math.abs(v)), 0), bar = $('meter').firstElementChild;
+    bar.style.width = Math.min(100, Math.max(0, (20 * Math.log10(peak + 1e-6) + 60) / 60 * 100)) + '%';
+    bar.style.background = peak > 0.97 ? 'var(--red)' : 'var(--green)';
+  }, 60);
+}
+// A phone that goes to sleep cuts the sound: keep its screen on while the guitar is connected.
+async function keepAwake() {
+  if (!navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try { await navigator.wakeLock.request('screen'); } catch { /* refused, for instance on low battery */ }
+}
+document.addEventListener('visibilitychange', () => { if (ctx && live) keepAwake(); });
+async function listDevices() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  for (const [select, kind, chosen] of [['in', 'audioinput', live?.deviceId], ['out', 'audiooutput', local.get('output')]]) {
+    $(select).replaceChildren(...devices.filter(d => d.kind === kind).map((d, i) => el('option', {value: d.deviceId, textContent: d.label || `Appareil ${i + 1}`})));
+    if (chosen && [...$(select).options].some(o => o.value === chosen)) $(select).value = chosen;
+  }
+}
+// Android cannot choose the output from a page: the sound follows what is plugged in.
+if (!('setSinkId' in AudioContext.prototype)) {
+  $('out').closest('label').hidden = true;
+  $('device-help').textContent = 'La sortie est choisie par l’appareil : branchez le casque sur l’interface.';
+}
+if (/Android/i.test(navigator.userAgent)) $('device-help').textContent += ' Sur Android, le délai dépend beaucoup du téléphone : un casque filaire est nécessaire (pas de Bluetooth).';
+async function setOutput(id) {
+  if (!ctx.setSinkId) return;
+  try { await ctx.setSinkId(id === 'default' ? '' : id); $('out').value = id; } catch { say('Sortie indisponible.'); }
+}
+const estimate = () => Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0) + (live?.latency || 0)) * ctx.sampleRate);
+function latencySamples() { return Number(local.get('latency') ?? estimate()); }
+function showLatency() {
+  const ms = n => Math.round(n / ctx.sampleRate * 1000);
+  $('latency').textContent = `Délai estimé ${ms(estimate())} ms` + (local.get('latency') ? ` · boucles calées à ${ms(latencySamples())} ms` : '');
+}
+function drumsBuffer() { return $('drums').value ? renderBar($('drums').value, ctx.sampleRate, Number($('bpm').value)) : null; }
+function pushSettings() {
+  send('config', {bpm: Number($('bpm').value), bars: Number($('bars').value), latency: latencySamples(), click: $('click').checked, drumGain: Number($('drumgain').value)});
+  if (!status.length) send('setDrums', drumsBuffer());
+  else send('setDrums', $('drums').value ? renderBar($('drums').value, ctx.sampleRate, status.bpm) : null);
+}
+
+// ---------- sounds ----------
+const allPresets = () => [...BUILTINS, ...saved];
+const pageOf = preset => PAGES.find(p => p.id === preset.page) ?? PAGES[0];
+const builtin = id => BUILTINS.find(p => p.id === id);
+const lastSound = {};
+let shownPage = null, characters = null;
+function showPage(page) {
+  if (shownPage === page.id) return;
+  shownPage = page.id;
+  document.body.dataset.page = page.id;
+  document.documentElement.style.setProperty('--page', `url(${ART[page.id].background})`);
+  characters.show(ART[page.id]);
+  $('sidekick').setAttribute('aria-label', ART[page.id].startled.label);
+  $('guitarist').setAttribute('aria-label', `${page.artist} dessiné, qui joue avec vous`);
+  $('page').setAttribute('aria-label', `Carnet de son : ${page.title}, ${page.artist}`);
+  local.set('page', page.id);
+}
+async function applyPreset() {
+  if (!engine) return;
+  for (const w of await engine.apply(current)) say(w);
+}
+function choose(preset) {
+  const swap = () => {
+    document.body.removeAttribute('data-choose');
+    current = structuredClone(complete(preset));
+    renderSounds();
+    applyPreset();
+  };
+  const front = document.body.hasAttribute('data-choose');
+  if (shownPage && (front || isTurning() || pageOf(preset).id !== shownPage)) { if (matchMedia('(max-width:820px)').matches) scrollTo({top: 0}); turnPage(swap); } else swap();
+}
+const signed = v => (v > 0 ? '+' : '') + String(Math.round(v * 10) / 10).replace('.', ',') + ' dB';
+function renderGallery() {
+  const card = (id, brand, model, skin) => {
+    const b = el('button', {className: `ampcard skin-${skin}` + (current.amp === id ? ' on' : ''), title: `${brand} ${model}`},
+      
+      el('strong', {textContent: brand}), el('small', {textContent: model}));
+    b.dataset.amp = id;
+    return b;
+  };
+  const cards = AMPS.map(a => {
+    const b = card(a.id, a.brand, a.model, a.skin);
+    b.onclick = () => { current.amp = a.id; current.cab = a.cab; renderSounds(); applyPreset(); };
+    return b;
+  });
+  const mine = files.filter(f => f.kind === 'nam').map(f => {
+    const b = card(f.id, 'Mon ampli', f.name, 'graphite');
+    b.onclick = () => { current.amp = f.id; renderSounds(); applyPreset(); };
+    return b;
+  });
+  const owned = files.find(f => f.kind === 'nam' && HK.test(f.name));
+  const hkCard = owned ? [] : [card('hk', 'Hughes & Kettner', 'à charger (.nam)', 'graphite')];
+  for (const b of hkCard) b.onclick = () => { say('Choisissez votre fichier .nam Hughes & Kettner (gratuit sur tone3000.com).', 8000); $('namfile').click(); };
+  const add = el('button', {className: 'ampcard add', onclick: () => $('namfile').click()},
+    el('strong', {textContent: '+ Ajouter'}), el('small', {textContent: 'une autre capture (.nam)'}));
+  const scroll = $('gallery').scrollLeft;
+  $('gallery').replaceChildren(...cards, ...hkCard, ...mine, add);
+  $('gallery').scrollLeft = scroll;
+}
+// The stored version of the sound being edited: what "Revenir" and a double-click go back to.
+const stored = () => allPresets().find(p => p.id === current.id) ?? builtin(pageOf(current).sound);
+const original = () => complete(stored());
+function ampPicks() {
+  const select = (label, value, options, onPick) => {
+    const e = el('select', {onchange: () => onPick(e.value)}, ...options.map(([v, textContent]) => el('option', {value: v, textContent, selected: v === value})));
+    e.setAttribute('aria-label', label);
+    return e;
+  };
+  const mine = kind => files.filter(f => f.kind === kind).map(f => [f.id, f.name]);
+  return el('div', {className: 'picks'},
+    select('Ampli', current.amp, [...AMPS.map(a => [a.id, `${a.brand} ${a.model}`]), ...mine('nam'), ['none', 'Sans ampli']],
+      v => { current.amp = v; current.cab = ampById(v)?.cab ?? current.cab; renderSounds(); applyPreset(); }),
+    select('Baffle', current.cab, [...Object.entries(CABS).map(([v, [name]]) => [v, 'Baffle ' + name]), ...mine('ir'), ['none', 'Sans baffle']],
+      v => { current.cab = v; applyPreset(); }));
+}
+function modulationPick() {
+  const e = el('select', {onchange: () => { current.mod.type = e.value; renderSounds(); applyPreset(); }},
+    ...[['off', 'Coupée'], ['chorus', 'Chorus'], ['phaser', 'Uni-Vibe (phaser)'], ['flanger', 'Flanger'], ['tremolo', 'Trémolo']].map(([value, textContent]) => el('option', {value, textContent, selected: value === current.mod.type})));
+  e.setAttribute('aria-label', 'Type de modulation');
+  return el('div', {className: 'picks'}, e);
+}
+function renderPage() {
+  const rooms = {room: 'Pièce courte', hall: 'Grande salle', spring: 'Ressort', plate: 'Plaque'}, page = pageOf(current);
+  renderModules($('modules'), {modules: page.modules, preset: current, original: original(), notes: {...page.notes, reverb: rooms[current.reverb.type]},
+    extras: {amp: ampPicks(), modulation: modulationPick()},
+    onChange: () => { applyPreset(); renderPedals(); }, onToggle: () => { renderSounds(); applyPreset(); }});
+}
+function renderSounds() {
+  const page = pageOf(current);
+  lastSound[page.id] = current.id;
+  showPage(page);
+  $('presets').replaceChildren(...allPresets().filter(p => pageOf(p) === page).map(p => el('button', {textContent: p.name, className: p.id === current.id ? 'on' : '', onclick: () => choose(p)})));
+  $('about').textContent = current.hint || (current.pickup ? `Micro ${current.pickup.toLowerCase()}, tonalité à fond` : 'Tonalité à fond');
+  $('delpreset').disabled = !saved.some(p => p.id === current.id);
+  renderPage();
+  renderGallery();
+
+  renderPedals();
+}
+// The pedalboard shares the notebook's dials; each footswitch turns its pedal on and off.
+function renderPedals() {
+  const menu = (label, obj, options) => {
+    const e = el('select', {onchange: () => { obj.type = e.value; renderSounds(); applyPreset(); }},
+      ...options.map(([value, textContent]) => el('option', {value, textContent, selected: value === obj.type})));
+    e.setAttribute('aria-label', label);
+    return el('div', {className: 'picks'}, e);
+  };
+  renderModules($('pedals'), {modules: PEDALS, preset: current, original: original(),
+    extras: {'p-overdrive': menu('Type de saturation', current.drive, [['off', 'coupée'], ['overdrive', 'overdrive'], ['distortion', 'distorsion'], ['fuzz', 'fuzz']]),
+      'p-modulation': menu('Type de modulation', current.mod, [['off', 'coupée'], ['chorus', 'chorus'], ['phaser', 'phaser'], ['flanger', 'flanger'], ['tremolo', 'trémolo']])},
+    onChange: () => { applyPreset(); renderPage(); }, onToggle: () => { renderSounds(); applyPreset(); }});
+}
+async function saveCurrent() {
+  if (!saved.some(p => p.id === current.id)) return savePreset();
+  await store.put('presets', structuredClone(current));
+  saved = await store.all('presets');
+  renderSounds();
+  say(`« ${current.name} » enregistré.`);
+}
+async function savePreset() {
+  const name = prompt('Nom de votre son :', current.name)?.trim();
+  if (!name) return;
+  const existing = saved.find(p => p.name === name && pageOf(p) === pageOf(current));
+  const preset = {...structuredClone(current), id: existing?.id ?? 'user-' + Date.now(), name, song: 'votre son'};
+  await store.put('presets', preset);
+  saved = await store.all('presets');
+  choose(preset);
+  say(`« ${name} » enregistré.`);
+}
+async function importFile(input, kind, key) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const entry = {id: `${kind}-${file.name}`, kind, name: file.name.replace(/\.\w+$/, ''), data: new Uint8Array(await file.arrayBuffer())};
+  await store.put('files', entry);
+  files = await store.all('files');
+  current[key] = entry.id;
+  renderSounds();
+  await applyPreset();
+}
+
+// ---------- looper ----------
+function onLooper({data: m}) {
+  if (m.type === 'take') {
+    const t = tracks[m.index];
+    t.data = m.data;
+    drawWave(m.index);
+    takeWaiters.shift()?.();
+  } else if (m.type === 'status') {
+    const before = status;
+    status = m;
+    // Name the sound each take was played with.
+    if (m.rec !== null && before.rec !== m.rec) tracks[m.rec].sound = current.name;
+    if (before.has.join() !== m.has.join() || before.rec !== m.rec || before.undo.join() !== m.undo.join() || !!before.length !== !!m.length || before.state !== m.state) renderTracks();
+    renderTransport();
+  } else if (m.type === 'calibrated') {
+    if (m.samples === null) say(m.reason === 'tracks' ? 'Effacez les pistes avant de caler le délai.' : 'Pas assez de coups entendus. Montez le niveau et réessayez.', 8000);
+    else {
+      local.set('latency', Math.max(0, m.samples));
+      pushSettings(); showLatency();
+      say(`Délai calé : ${Math.round(Math.max(0, m.samples) / ctx.sampleRate * 1000)} ms.`);
+    }
+  }
+}
+function renderTransport() {
+  const {state, pos, beat, length, rec, calibrating} = status;
+  let text = '—';
+  if (calibrating) text = 'Jouez…';
+  else if (state === 'countin') text = 'Prêt… ' + (Math.floor((pos + beat * 4) / beat) + 1);
+  else if (state !== 'stopped') {
+    const at = length && pos >= 0 ? pos % length : Math.max(0, pos);
+    text = `${Math.floor(at / beat / 4) + 1} · ${Math.floor(at / beat) % 4 + 1}`;
+  }
+  $('count').textContent = text;
+  $('count').style.color = rec !== null && state === 'recording' ? 'var(--red)' : 'var(--ink)';
+  $('rec').classList.toggle('on', rec !== null);
+  $('play').classList.toggle('on', state !== 'stopped' && rec === null);
+  $('bpm').disabled = $('bars').disabled = !!length || rec !== null;
+  tracks.forEach((_, i) => drawWave(i));
+  dispatchEvent(new CustomEvent('sg:status', {detail: {count: text, recording: rec !== null, running: state !== 'stopped', filled: tracks.filter(t => t.hasData ?? t.filled ?? t.length).length}}));
+}
+function renderTracks() {
+  $('tracks').replaceChildren(...tracks.map((t, i) => {
+    const toggle = (key, label, title) => el('button', {textContent: label, title, className: t[key] ? 'on' : '', onclick: () => { t[key] = !t[key]; send('track', i, {[key]: t[key]}); renderTracks(); }});
+    const canvas = el('canvas', {id: 'wave' + i, width: 600, height: 42, onclick: () => select(i)});
+    return el('div', {className: 'track' + (i === selected ? ' sel' : '')},
+      el('div', {className: 'name', onclick: () => select(i)}, `Piste ${i + 1}`, el('small', {textContent: status.rec === i ? '● en cours' : status.has[i] ? t.sound : 'vide'})),
+      canvas,
+      el('div', {className: 'row'},
+        el('input', {type: 'range', min: 0, max: 1.5, step: 0.05, value: t.gain, title: 'Volume', oninput: e => { t.gain = Number(e.target.value); send('track', i, {gain: t.gain}); }}),
+        toggle('mute', 'Muet'), toggle('solo', 'Solo'),
+        el('button', {textContent: '↶', title: 'Annuler la dernière prise (Z)', disabled: !status.undo[i], onclick: () => send('undo', i)}),
+        el('button', {textContent: '🗑', title: 'Effacer la piste', disabled: !status.has[i], onclick: () => confirm(`Effacer la piste ${i + 1} ?`) && send('clear', i)})));
+  }));
+  tracks.forEach((_, i) => drawWave(i));
+}
+function drawWave(i) {
+  const canvas = $('wave' + i);
+  if (!canvas) return;
+  const g = canvas.getContext('2d'), {width: w, height: h} = canvas, data = tracks[i].data;
+  g.clearRect(0, 0, w, h);
+  if (data) {
+    g.fillStyle = tracks[i].mute ? '#a9a494' : '#c4573f';
+    const step = data.length / w;
+    for (let x = 0; x < w; x++) {
+      let peak = 0;
+      for (let k = Math.floor(x * step); k < (x + 1) * step; k += 16) peak = Math.max(peak, Math.abs(data[k] || 0));
+      const y = Math.max(1, Math.min(1, peak * 1.6) * h);
+      g.fillRect(x, (h - y) / 2, 1, y);
+    }
+  }
+  if (status.length && status.state !== 'stopped' && status.pos >= 0) {
+    g.fillStyle = '#302f29';
+    g.fillRect((status.pos % status.length) / status.length * w, 0, 2, h);
+  }
+}
+function select(i) { selected = i; renderTracks(); }
+const record = () => status.rec !== null ? send('stopRecord') : (pushSettings(), send('record', selected));
+
+// ---------- songs ----------
+async function listSongs(choice) {
+  const songs = (await store.all('songs')).sort((a, b) => a.id.localeCompare(b.id));
+  $('songs').replaceChildren(...songs.map(s => el('option', {value: s.id, textContent: s.id})));
+  if (choice) $('songs').value = choice;
+}
+async function saveSong() {
+  const id = $('songname').value.trim();
+  if (!id) return say('Donnez un nom au morceau.');
+  if (!tracks.some(t => t.data)) return say('Aucune piste enregistrée.');
+  if (await store.get('songs', id) && !confirm(`Remplacer « ${id} » ?`)) return;
+  await store.put('songs', {id, bpm: status.bpm, bars: Number($('bars').value), drums: $('drums').value, rate: ctx.sampleRate,
+    tracks: tracks.flatMap((t, index) => t.data ? [{index, data: t.data, gain: t.gain, mute: t.mute, solo: t.solo, sound: t.sound}] : [])});
+  await listSongs(id);
+  say(`« ${id} » sauvegardé.`);
+}
+async function resample(data, from) {
+  if (from === ctx.sampleRate) return data;
+  const off = new OfflineAudioContext(1, Math.round(data.length * ctx.sampleRate / from), ctx.sampleRate);
+  const buffer = off.createBuffer(1, data.length, from);
+  buffer.copyToChannel(data, 0);
+  const source = new AudioBufferSourceNode(off, {buffer});
+  source.connect(off.destination); source.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+function resetTracks(list = []) {
+  tracks.forEach((t, i) => Object.assign(t, {data: null, gain: 1, mute: false, solo: false, sound: ''}, list.find(x => x.index === i)));
+  renderTracks();
+}
+async function openSong() {
+  const song = $('songs').value && await store.get('songs', $('songs').value);
+  if (!song) return;
+  if (tracks.some(t => t.data) && !confirm('Remplacer les pistes actuelles ?')) return;
+  const list = await Promise.all(song.tracks.map(async t => ({...t, data: await resample(t.data, song.rate)})));
+  send('load', []);
+  send('config', {bpm: song.bpm, bars: song.bars});
+  $('bpm').value = song.bpm; $('bars').value = song.bars; $('drums').value = song.drums;
+  send('setDrums', drumsBuffer());
+  send('load', list);
+  resetTracks(list);
+  $('songname').value = song.id;
+}
+function download(name, channels) {
+  const a = el('a', {href: URL.createObjectURL(new Blob([encodeWav(channels, ctx.sampleRate)], {type: 'audio/wav'})), download: name});
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function exportWav(separate) {
+  const name = $('songname').value.trim() || 'morceau', used = tracks.flatMap((t, i) => t.data ? [{...t, i}] : []);
+  if (!used.length) return say('Aucune piste à exporter.');
+  if (separate) return used.forEach(t => download(`${name} - piste ${t.i + 1}.wav`, [t.data]));
+  const solo = used.some(t => t.solo), mix = new Float32Array(used[0].data.length);
+  for (const t of used) if (!t.mute && (!solo || t.solo)) t.data.forEach((v, k) => mix[k] += v * t.gain);
+  download(`${name}.wav`, [mix]);
+}
+
+// ---------- wiring ----------
+$('start').onclick = start;
+$('in').onchange = async e => { local.set('input', e.target.value); await openInput(e.target.value); showLatency(); };
+$('channel').onchange = () => openInput($('in').value);
+$('out').onchange = e => { local.set('output', e.target.value); setOutput(e.target.value); };
+$('hum').checked = local.get('hum') !== 'off';
+$('hum').onchange = () => { local.set('hum', $('hum').checked ? 'on' : 'off'); engine?.noise({hum: $('hum').checked}); };
+$('noise').onclick = async () => {
+  if (!engine) return;
+  if (!confirm('Branchez la guitare, volume à fond, et ne touchez pas les cordes (main posée dessus). La mesure dure 3 secondes après OK.')) return;
+  $('noise').disabled = true;
+  say('Silence, je mesure…', 3500);
+  const floorDb = await engine.measureNoise();
+  $('noise').disabled = false;
+  if (floorDb > -18) return say('Trop de son pendant la mesure : étouffez les cordes et recommencez.', 8000);
+  local.set('noise', floorDb.toFixed(1));
+  engine.noise({floorDb});
+  setSensitivity();
+  say('Bruit mesuré : la porte de bruit est réglée juste au-dessus.');
+};
+$('ingain').oninput = e => live?.setGainDb(Number(e.target.value));
+$('save').onclick = saveCurrent;
+$('saveas').onclick = savePreset;
+$('revert').onclick = () => choose(stored());
+$('delpreset').onclick = async () => { if (!confirm(`Supprimer « ${current.name} » ?`)) return; await store.del('presets', current.id); saved = await store.all('presets'); choose(builtin(pageOf(current).sound)); };
+$('namfile').onchange = e => importFile(e.target, 'nam', 'amp');
+$('irfile').onchange = e => importFile(e.target, 'ir', 'cab');
+$('rec').onclick = record;
+$('play').onclick = () => { pushSettings(); send('play'); };
+$('stop').onclick = () => send('stop');
+for (const id of ['bpm', 'bars', 'drums', 'click', 'drumgain']) $(id).onchange = () => {
+  if (id === 'bpm') $('bpm').value = Math.min(220, Math.max(40, Number($('bpm').value) || 90));
+  pushSettings();
+};
+$('calibrate').onclick = () => {
+  if (confirm('Étouffez les cordes avec la main gauche. Au clic sur OK, grattez un coup sec sur chaque « bip » pendant 8 temps.')) { pushSettings(); send('calibrate'); }
+};
+$('savesong').onclick = saveSong;
+$('opensong').onclick = openSong;
+$('delsong').onclick = async () => { const id = $('songs').value; if (id && confirm(`Supprimer « ${id} » ?`)) { await store.del('songs', id); await listSongs(); } };
+$('exportmix').onclick = () => exportWav(false);
+$('exporttracks').onclick = () => exportWav(true);
+$('newsong').onclick = () => { if (!confirm('Effacer toutes les pistes ?')) return; send('stop'); send('load', []); resetTracks(); $('songname').value = ''; };
+addEventListener('keydown', e => {
+  if (!engine || e.defaultPrevented || e.metaKey || e.ctrlKey || e.target.matches('input:not([type=range]):not([type=checkbox]), select')) return;
+  const key = e.key.toLowerCase();
+  if (key === ' ') { e.preventDefault(); status.state === 'stopped' ? $('play').click() : send('stop'); }
+  else if (key === 'r') record();
+  else if (key === 'z') send('undo', selected);
+  else if (key === 'escape') send('stop');
+  else if ('123456'.includes(key)) select(Number(key) - 1);
+});
+addEventListener('beforeunload', e => { if (tracks.some(t => t.data)) e.preventDefault(); });
+
+$('drums').append(...Object.keys(PATTERNS).map(n => el('option', {value: n, textContent: n})));
+for (const [name, url] of [['--texture', paperTexture], ['--tape', tape], ['--home', pageHome], ['--home-tall', pageHomeTall], ['--card-kraft', kraftCard], ['--card-rose', roseCard], ['--card-olive', oliveCard], ['--card-moutarde', moutardeCard], ['--card-bleu', bleuCard], ['--card-vert', vertCard]]) document.documentElement.style.setProperty(name, `url(${url})`);
+// The guitarist listens to the guitar itself, before any echo or reverb.
+const heard = new Float32Array(1024);
+const sketch = createSketch({under: $('sketch-under'), over: $('sketch-over'), guitar: $('guitarist'), sound: () => current,
+  shown: () => Object.hasOwn(ART, shownPage) && document.body.dataset.view === 'sons' && !document.body.hasAttribute('data-choose') && !isTurning()});
+characters = createCharacters($('guitarist'), $('sidekick'), () => {
+  if (!live) return 0;
+  live.meter.getFloatTimeDomainData(heard);
+  return Math.sqrt(heard.reduce((sum, v) => sum + v * v, 0) / heard.length);
+}, frame => sketch.draw(frame));
+// Never below the measured pickup noise, so that it does not set the drawing off.
+function setSensitivity() {
+  const floor = local.get('noise');
+  characters.threshold = Math.max(Number($('threshold').value), floor === null ? 0 : 3 * 10 ** (Number(floor) / 20));
+}
+$('threshold').value = local.get('anim') ?? 0.018;
+$('threshold').oninput = () => { local.set('anim', $('threshold').value); setSensitivity(); };
+setSensitivity();
+// Reopen the notebook at the page last used.
+const opened = PAGES.find(p => p.id === local.get('page'));
+if (opened) current = structuredClone(complete(builtin(opened.sound)));
+renderSounds(); renderTracks(); listSongs();
+// « Les sons » in the menu leads to the front page.
+addEventListener('sg:home', () => document.body.hasAttribute('data-choose') || turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
+renderChooser($('choose'), PAGES, p => choose(allPresets().find(x => x.id === lastSound[p.id]) ?? builtin(p.sound)));
+Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); });
+// Used by test/levels.py to render sounds offline.
+window.studio = {createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};

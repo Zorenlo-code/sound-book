@@ -27,6 +27,7 @@ body{--mine:clamp(230px,21vw,310px)}
 #mine-toggle,#mine-toggle:hover{pointer-events:auto;position:relative;z-index:1;margin:26px -8px 0 0;padding:20px 9px 20px 12px;border:0;border-radius:0;writing-mode:vertical-rl;rotate:180deg;font:700 21px/1 var(--hand);color:var(--ink);background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(3px 2px 5px #3a281973);transition:margin .35s ease}
 #mine{pointer-events:auto;position:relative;margin-right:-9px;transition:margin .35s ease,visibility 0s;max-height:70vh;box-sizing:border-box;width:var(--mine);display:flex;flex-direction:column;gap:8px;overflow:auto;overscroll-behavior:contain;padding:24px 27px 20px 18px;background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(-4px 6px 10px #3a281973)}
 #share-box .row{flex-direction:column;align-items:stretch}#mine #share-link{flex:none;max-width:none}#mine #share-box .row>button{flex:none}
+#fresh{justify-content:flex-start;align-items:center;gap:10px 14px;margin:0 0 14px}#fresh p{margin:0;font:700 22px/1.15 var(--hand)}#new-sound{font:700 21px var(--hand);padding:6px 18px}
 #mine h2{font-size:28px;flex:none}#mine h3{font-size:21px;margin:6px 0 0}#mine p{margin:0;font-size:13px}
 #mine .row{gap:6px;flex:none}#mine label{display:flex;align-items:center;gap:6px;width:100%}
 #mine input[type=text]{cursor:text;box-sizing:border-box;width:100%;min-width:0;flex:1}
@@ -35,13 +36,13 @@ body{--mine:clamp(230px,21vw,310px)}
 #mine-list button{flex:none;text-align:left}
 #mine-dock:not(.open) #mine{margin-right:calc(-1 * var(--mine));visibility:hidden;transition:margin .35s ease,visibility 0s .35s}
 #mine-dock:not(.open) #mine-toggle{margin-right:-5px}
-body:not([data-view=pedales]) #mine-dock,body[data-choose] #mine-dock{display:none}
+body:not([data-view=pedales]) #mine-dock{display:none}
 @media (min-width:821px){body[data-view=pedales] main{max-width:calc(100vw - var(--side) - var(--mine) - 3vw)}
   body[data-view=pedales]:has(#mine-dock:not(.open)) main{max-width:calc(79.5vw - var(--side))}}
 /* a phone has no room beside the pedals: the sheet is stuck to the top edge, its tab hanging below; a touch pulls it down */
 @media (max-width:820px),(pointer:coarse) and (max-height:540px){
-  body[data-view=pedales]:not([data-choose]) #mine-dock{display:flex;flex-direction:column-reverse;align-items:center;position:fixed;z-index:6;left:-9px;right:-9px;top:0;pointer-events:none}
-  body[data-view=pedales]:not([data-choose]) main{padding-top:52px}
+  body[data-view=pedales] #mine-dock{display:flex;flex-direction:column-reverse;align-items:center;position:fixed;z-index:6;left:-9px;right:-9px;top:0;pointer-events:none}
+  body[data-view=pedales] main{padding-top:52px}
   #mine-dock #mine-toggle{writing-mode:horizontal-tb;rotate:none;margin:-7px 0 0;min-width:170px;padding:calc(17px + env(safe-area-inset-top)) 24px 11px;border:0;border-radius:0;font:700 23px/1.1 var(--hand);color:var(--ink);background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(0 4px 6px #3a2819a6) drop-shadow(0 0 2px #3a281980)}
   #mine-toggle::after{content:" ▾";font-size:15px}
   #mine-dock.open #mine-toggle{padding-top:12px}
@@ -188,7 +189,9 @@ button.ampcard.on{background:#31372f;color:#f8f3e8}
 .track{display:grid;grid-template-columns:130px 1fr auto;gap:10px;align-items:center;border:1.5px dashed #b9b2a0;border-radius:6px;padding:8px 10px;margin-top:8px;background:#fffcf4b0}
 .track.sel{border:1.5px solid var(--accent)}
 .track .name{cursor:pointer;font-weight:700}.track small{display:block;color:var(--dim);font-weight:400}
-.track canvas{width:100%;height:42px;background:#ebe5d4;border-radius:4px;cursor:pointer}
+.track canvas{width:100%;height:56px;background:#ebe5d4;border-radius:4px;cursor:crosshair;touch-action:pan-y}
+.track .retouch{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.retouch label{display:flex;align-items:center;gap:8px}.retouch b{min-width:3.2em}
 #meter{width:120px;height:10px;background:#0006;border-radius:5px;overflow:hidden}#meter i{display:block;height:100%;width:0;background:#8fbf76}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#31372f;color:#f8f3e8;padding:10px 16px;border-radius:6px;font-weight:600;max-width:90%;display:none;z-index:8}
 #count{font:700 40px/1 var(--hand);min-width:130px}
@@ -337,9 +340,9 @@ main{max-width:none}
 body[data-view=sons] #page{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1fr);grid-template-areas:"cover side" "notebook notebook" "stage stage";gap:14px 6px;align-items:end;padding:max(14px,env(safe-area-inset-top)) 2px 8px}
 #cover{display:block;grid-area:cover;justify-self:center;width:min(100%,300px);aspect-ratio:337/245;background:var(--page) 100% 0/496.1% 384.1% no-repeat;-webkit-mask-image:linear-gradient(90deg,#0000,#000 9%),linear-gradient(0deg,#0000,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect}
   body[data-rows] #cover{grid-column:1/-1;background-position:98.4% 0}
-  body:is([data-page=money],[data-page=gilmour],[data-page=vai],[data-page=slash],[data-page=clapton],[data-page=offspring],[data-page=kravitz]) #cover{aspect-ratio:372/245;background-size:449.5% 384.1%}
-  body[data-rows][data-page=clapton] #cover,body[data-rows][data-page=offspring] #cover,body[data-rows][data-page=kravitz] #cover{grid-area:cover;background-position:100% 0}
-  body:is([data-page=money],[data-page=gilmour],[data-page=vai],[data-page=slash],[data-page=clapton],[data-page=offspring],[data-page=kravitz])[data-view=sons] #page::after{content:"";grid-area:side;align-self:center;aspect-ratio:387/351;background:var(--page) 100% 100%/432% 268.1% no-repeat;-webkit-mask-image:linear-gradient(90deg,#0000,#000 12%),linear-gradient(180deg,#0000,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect}
+  body:is([data-page=money],[data-page=gilmour],[data-page=vai],[data-page=slash],[data-page=clapton],[data-page=offspring],[data-page=kravitz],[data-page=henson],[data-page=santana],[data-page=may],[data-page=nuno]) #cover{aspect-ratio:372/245;background-size:449.5% 384.1%}
+  body[data-rows][data-page=clapton] #cover,body[data-rows][data-page=offspring] #cover,body[data-rows][data-page=kravitz] #cover,body[data-rows][data-page=henson] #cover,body[data-rows][data-page=santana] #cover,body[data-rows][data-page=may] #cover,body[data-rows][data-page=nuno] #cover{grid-area:cover;background-position:100% 0}
+  body:is([data-page=money],[data-page=gilmour],[data-page=vai],[data-page=slash],[data-page=clapton],[data-page=offspring],[data-page=kravitz],[data-page=henson],[data-page=santana],[data-page=may],[data-page=nuno])[data-view=sons] #page::after{content:"";grid-area:side;align-self:center;aspect-ratio:387/351;background:var(--page) 100% 100%/432% 268.1% no-repeat;-webkit-mask-image:linear-gradient(90deg,#0000,#000 12%),linear-gradient(180deg,#0000,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect}
 /* he stands in front of the sheet, just above the menu; taps go through him */
 #page #guitarist{position:fixed;z-index:2;left:4px;bottom:calc(68px + env(safe-area-inset-bottom));width:var(--figure);height:var(--figure);filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(2px 4px 6px #5f543899)}
 #sketch-under{z-index:1}
@@ -399,6 +402,9 @@ body[data-side] #side #start{position:relative;left:auto;top:auto;flex:1.2;width
    slips under the tear instead of running past it (menu, figure and dialogs stay on top) */
 body::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:var(--page-frame) center/100% 100% no-repeat}
 body[data-choose]::after{background-image:var(--home-frame)}
+/* the pedals of one's own sound are on the plain paper: no guitarist's name behind them */
+body[data-own][data-view=pedales]{background:#ece5da var(--home) center/100% 100% fixed no-repeat}
+body[data-own][data-view=pedales]::after{background-image:var(--home-frame)}
 @media (max-width:820px),(pointer:coarse) and (max-height:540px){body::after{background-image:var(--home-frame)}}
 @media (orientation:portrait) and (max-width:820px){body::after,body[data-choose]::after{background-image:var(--home-tall-frame)}}
 @media (min-width:821px){body:not([data-view=sons]):not([data-view=carte]){padding-right:3.2vw}
@@ -454,11 +460,13 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
 .pb-tray{position:absolute;z-index:3;left:6%;right:7%;bottom:2.5%;display:flex;justify-content:space-between;align-items:flex-end;gap:2cqw;pointer-events:none;opacity:0;transition:opacity .2s}
 .pb-book.up .pb-tray{opacity:1;transition:opacity .4s .8s}.pb-book.up .pb-tray>*,.pb-book.up .pb-tray button{pointer-events:auto}
 .pb-sounds{display:flex;gap:1cqw;align-items:flex-end;flex:0 1 34%}
-.pb-sound{position:relative;flex:1 1 0;max-width:8.4cqw;min-height:8cqw;padding:1.4cqw .7cqw 1cqw;border:0;border-radius:0;background:var(--card) center/100% 100%;color:var(--ink);font:700 2cqw/.95 var(--hand);rotate:-2.5deg;filter:drop-shadow(0 .1cqw .1cqw #32200f66) drop-shadow(.2cqw .5cqw .7cqw #3a241238);transition:translate .2s,rotate .2s}
+.pb-sound{position:relative;flex:1 1 0;max-width:8.4cqw;min-height:8cqw;padding:1.4cqw .7cqw 1cqw;border:0;border-radius:0;background:none;color:var(--ink);font:700 2cqw/.95 var(--hand);rotate:-2.5deg;transition:translate .2s,rotate .2s}
+.pb-paper{position:absolute;inset:0;background:var(--card) center/100% 100%;filter:drop-shadow(0 .1cqw .1cqw #32200f66) drop-shadow(.2cqw .5cqw .7cqw #3a241238)}
+.pb-sound span{position:relative}
 .pb-sound:nth-child(even){rotate:2deg}
-.pb-sound:hover{background:var(--card) center/100% 100%;translate:0 -.7cqw}
-.pb-sound.sel{translate:0 -1.5cqw;rotate:0deg;color:#8d2f1f}
-.pb-sound.sel::before{content:"";position:absolute;left:14%;right:14%;top:-1cqw;height:2.3cqw;background:var(--tape) center/100% 100%;rotate:-4deg}
+.pb-sound:hover{background:none;translate:0 -.7cqw}
+.pb-sound.sel{padding-bottom:2.2cqw;translate:0 -1.5cqw;rotate:0deg;color:#8d2f1f}
+.pb-sound.sel::before{content:"";position:absolute;z-index:1;left:14%;right:14%;top:-1cqw;height:2.3cqw;background:var(--tape) center/100% 100%;rotate:-4deg}
 .pb-sound.sel::after{content:"";position:absolute;left:18%;right:18%;bottom:1cqw;height:.45cqw;border-radius:50%;background:#a8432f}
 .pb-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .pb-btn,.pb-btn:hover{border:0;border-radius:0;background:var(--tape-wide) center/100% 100% no-repeat;color:var(--ink);font:700 23px/1 var(--hand);padding:15px 28px 14px;rotate:-1.6deg}
@@ -583,6 +591,10 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
     <button id="noise">Mesurer le bruit…</button>
     <span id="latency">Le délai s’affiche après le branchement.</span>
   </div>
+  <div class="row" id="small-box">
+    <label><input type="checkbox" id="small"> Petits paquets (un peu moins de délai)</label>
+    <span>Si le son craque, décoche.</span>
+  </div>
   <h2 style="margin-top:22px">Personnage animé</h2>
   <div class="row">
     <label>Sensibilité <input id="threshold" type="range" min="0.002" max="0.1" step="0.001" value="0.018"></label>
@@ -590,6 +602,7 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
   </div>
 </section>
 <section data-view="pedales">
+  <div id="fresh" class="row"><p id="sound-now" aria-live="polite"></p><button id="new-sound">Créer mon son de zéro</button><button id="draft" hidden>Reprendre mon son commencé</button></div>
   <h2>Amplis</h2>
   <div id="gallery"></div>
   <div class="row">
@@ -658,6 +671,7 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
   <h3>Mes sons enregistrés</h3>
   <p id="mine-none">Aucun pour l’instant.</p>
   <div id="mine-list" class="row"></div>
+    <button type="button" id="mine-del" hidden>Supprimer ce son</button>
   <h3>Ajouter un son reçu</h3>
   <div class="row">
     <input id="mine-paste" type="text" placeholder="Colle le lien" aria-label="Lien reçu" autocomplete="off">

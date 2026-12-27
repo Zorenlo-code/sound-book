@@ -12,6 +12,10 @@ import vaiFriend from '../../assets/carnet/popup-doodle-god.webp';
 import greendayFriend from '../../assets/carnet/popup-doodle-greenday.webp';
 import hendrixFriend from '../../assets/carnet/popup-doodle-hendrix.webp';
 import kravitzFriend from '../../assets/carnet/popup-doodle-kravitz.webp';
+import nunoFriend from '../../assets/carnet/popup-doodle-nuno.webp';
+import mayFriend from '../../assets/carnet/popup-doodle-may.webp';
+import santanaFriend from '../../assets/carnet/popup-doodle-santana.webp';
+import hensonFriend from '../../assets/carnet/popup-doodle-henson.webp';
 import moneyFriend from '../../assets/carnet/popup-doodle-money.webp';
 import offspringFriend from '../../assets/carnet/popup-doodle-offspring.webp';
 import satrianiFriend from '../../assets/carnet/popup-doodle-satriani.webp';
@@ -29,7 +33,7 @@ import {createPostcard} from './postcard.js';
 
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter(Boolean)); return e; };
 // Each page's own little character, drawn straight on the back page.
-const FRIENDS = {angus: angusFriend, gilmour: gilmourFriend, clapton: claptonFriend, cobain: cobainFriend, slash: slashFriend, edge: edgeFriend, vai: vaiFriend, greenday: greendayFriend, hendrix: hendrixFriend, kravitz: kravitzFriend, money: moneyFriend, offspring: offspringFriend, satriani: satrianiFriend, srv: srvFriend, vanhalen: vanhalenFriend};
+const FRIENDS = {nuno: nunoFriend, may: mayFriend, santana: santanaFriend, henson: hensonFriend, angus: angusFriend, gilmour: gilmourFriend, clapton: claptonFriend, cobain: cobainFriend, slash: slashFriend, edge: edgeFriend, vai: vaiFriend, greenday: greendayFriend, hendrix: hendrixFriend, kravitz: kravitzFriend, money: moneyFriend, offspring: offspringFriend, satriani: satrianiFriend, srv: srvFriend, vanhalen: vanhalenFriend};
 const BOARDS = ['moutarde', 'bleu', 'vert', 'rose', 'olive'];
 const narrow = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(done => setTimeout(done, still.matches ? 0 : ms));
@@ -89,8 +93,10 @@ export function createPopbook(root, app) {
   function fillTray() {
     const p = pages[at], sound = soundOf(at);
     const cards = app.sounds(p).map((s, i) => {
-      const b = el('button', {type: 'button', className: `pb-sound ${BOARDS[(i + 2) % BOARDS.length]}` + (s.id === sound.id ? ' sel' : ''), textContent: s.name,
-        onclick: () => { app.select(s); lid.replaceChildren(...backdrop(at, s)); fillTray(); }});
+      const b = el('button', {type: 'button', className: `pb-sound ${BOARDS[(i + 2) % BOARDS.length]}` + (s.id === sound.id ? ' sel' : ''), 
+        onclick: () => { const taken = s.own ? {...s, page: p.id} : s; app.select(taken); lid.replaceChildren(...backdrop(at, taken)); fillTray(); }},
+        // The paper carries the shadow on its own, so that Chrome never redraws the name through a filter.
+        el('i', {className: 'pb-paper'}), el('span', {textContent: s.name}));
       b.setAttribute('aria-pressed', s.id === sound.id);
       return b;
     });

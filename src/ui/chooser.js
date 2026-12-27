@@ -26,7 +26,15 @@ import hendrixStill from '../../assets/carnet/still-hendrix.webp';
 
 import clapton from '../../assets/carnet/solo-clapton.webp';
 import kravitz from '../../assets/carnet/solo-kravitz.webp';
+import nuno from '../../assets/carnet/solo-nuno.webp';
+import may from '../../assets/carnet/solo-may.webp';
+import santana from '../../assets/carnet/solo-santana.webp';
 import kravitzStill from '../../assets/carnet/still-kravitz.webp';
+import nunoStill from '../../assets/carnet/still-nuno.webp';
+import mayStill from '../../assets/carnet/still-may.webp';
+import santanaStill from '../../assets/carnet/still-santana.webp';
+import henson from '../../assets/carnet/solo-henson.webp';
+import hensonStill from '../../assets/carnet/still-henson.webp';
 import offspring from '../../assets/carnet/solo-offspring.webp';
 import offspringStill from '../../assets/carnet/still-offspring.webp';
 import claptonStill from '../../assets/carnet/still-clapton.webp';
@@ -46,15 +54,19 @@ import hendrixTag from '../../assets/carnet/tag-hendrix.webp';
 import claptonTag from '../../assets/carnet/tag-clapton.webp';
 import offspringTag from '../../assets/carnet/tag-offspring.webp';
 import kravitzTag from '../../assets/carnet/tag-kravitz.webp';
+import nunoTag from '../../assets/carnet/tag-nuno.webp';
+import mayTag from '../../assets/carnet/tag-may.webp';
+import santanaTag from '../../assets/carnet/tag-santana.webp';
+import hensonTag from '../../assets/carnet/tag-henson.webp';
 // The torn cardboard of each name, in its own colour (drawn by tools/make_tags.py).
-const TAGS = {money: moneyTag, gilmour: gilmourTag, vai: vaiTag, slash: slashTag, greenday: greendayTag, cobain: cobainTag, angus: angusTag, srv: srvTag, edge: edgeTag, satriani: satrianiTag, vanhalen: vanhalenTag, hendrix: hendrixTag, clapton: claptonTag, offspring: offspringTag, kravitz: kravitzTag};
+const TAGS = {money: moneyTag, gilmour: gilmourTag, vai: vaiTag, slash: slashTag, greenday: greendayTag, cobain: cobainTag, angus: angusTag, srv: srvTag, edge: edgeTag, satriani: satrianiTag, vanhalen: vanhalenTag, hendrix: hendrixTag, clapton: claptonTag, offspring: offspringTag, kravitz: kravitzTag, henson: hensonTag, santana: santanaTag, may: mayTag, nuno: nunoTag};
 // Keyed by the notebook page id.
 const SOLOS = {money: [knopfler, knopflerStill], gilmour: [gilmour, gilmourStill], vai: [vai, vaiStill], slash: [slash, slashStill], greenday: [greenday, greendayStill],
-  cobain: [cobain, cobainStill], angus: [angus, angusStill], srv: [srv, srvStill], edge: [edge, edgeStill], satriani: [satriani, satrianiStill], vanhalen: [vanhalen, vanhalenStill], hendrix: [hendrix, hendrixStill], clapton: [clapton, claptonStill], offspring: [offspring, offspringStill], kravitz: [kravitz, kravitzStill]};
+  cobain: [cobain, cobainStill], angus: [angus, angusStill], srv: [srv, srvStill], edge: [edge, edgeStill], satriani: [satriani, satrianiStill], vanhalen: [vanhalen, vanhalenStill], hendrix: [hendrix, hendrixStill], clapton: [clapton, claptonStill], offspring: [offspring, offspringStill], kravitz: [kravitz, kravitzStill], henson: [henson, hensonStill], santana: [santana, santanaStill], may: [may, mayStill], nuno: [nuno, nunoStill]};
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
 // the colour of each cardboard label (as in tools/make_tags.py): it washes over the sheet when pointed at
-const TINTS = {money: '#e9c46c', gilmour: '#a0bece', vai: '#baa8cd', slash: '#da9280', greenday: '#accc84', cobain: '#c4bca0', angus: '#e8a096', srv: '#deb07a', edge: '#92c2ba', satriani: '#b2bce0', vanhalen: '#f0ac70', hendrix: '#d6a0be', clapton: '#cab08a', offspring: '#eed082', kravitz: '#beccb4'};
+const TINTS = {money: '#e9c46c', gilmour: '#a0bece', vai: '#baa8cd', slash: '#da9280', greenday: '#accc84', cobain: '#c4bca0', angus: '#e8a096', srv: '#deb07a', edge: '#92c2ba', satriani: '#b2bce0', vanhalen: '#f0ac70', hendrix: '#d6a0be', clapton: '#cab08a', offspring: '#eed082', kravitz: '#beccb4', henson: '#d6d48a', santana: '#e29660', may: '#ce96a4', nuno: '#96bea0'};
 export function renderChooser(root, pages, onPick) {
   root.replaceChildren(el('h1', {textContent: 'Les sons'}), el('div', {className: 'cards'}, ...pages.map(p => {
     const [playing, still] = SOLOS[p.id];

@@ -1,10 +1,11 @@
 import {openGuitar} from './input.js';
 import {createTuner} from './tuner.js';
 import looperWorklet from 'worklet:../core/looper-worklet.js';
+import {fade} from '../core/looper-core.js';
 import {createEngine, moduleUrl, CABS} from './engine.js';
 import {AMPS, ampById} from '../core/amps.js';
 import {encodeSound, decodeSound, shareLink, sameSound} from '../core/share.js';
-import {BUILTINS, complete} from '../core/presets.js';
+import {BUILTINS, complete, blank} from '../core/presets.js';
 import {PATTERNS, renderBar} from '../core/drums.js';
 import {KITS} from '../core/kits.js';
 import {encodeWav} from '../core/wav.js';
@@ -29,8 +30,20 @@ import pageGod from '../../assets/carnet/page-god.webp';
 import pageGodFrame from '../../assets/carnet/page-god-frame.webp';
 import vaiSprite from '../../assets/carnet/guitarist-vai.webp';
 import pageKravitz from '../../assets/carnet/page-kravitz.webp';
+import pageNuno from '../../assets/carnet/page-nuno.webp';
+import pageMay from '../../assets/carnet/page-may.webp';
+import pageSantana from '../../assets/carnet/page-santana.webp';
+import pageHenson from '../../assets/carnet/page-henson.webp';
 import pageKravitzFrame from '../../assets/carnet/page-kravitz-frame.webp';
+import pageNunoFrame from '../../assets/carnet/page-nuno-frame.webp';
+import pageMayFrame from '../../assets/carnet/page-may-frame.webp';
+import pageSantanaFrame from '../../assets/carnet/page-santana-frame.webp';
+import pageHensonFrame from '../../assets/carnet/page-henson-frame.webp';
 import kravitzSprite from '../../assets/carnet/guitarist-kravitz.webp';
+import nunoSprite from '../../assets/carnet/guitarist-nuno.webp';
+import maySprite from '../../assets/carnet/guitarist-may.webp';
+import santanaSprite from '../../assets/carnet/guitarist-santana.webp';
+import hensonSprite from '../../assets/carnet/guitarist-henson.webp';
 import pageOffspring from '../../assets/carnet/page-offspring.webp';
 import pageOffspringFrame from '../../assets/carnet/page-offspring-frame.webp';
 import offspringSprite from '../../assets/carnet/guitarist-offspring.webp';
@@ -93,6 +106,10 @@ const ART = {
   hendrix: {background: pageHendrix, frame: pageHendrixFrame, guitar: {url: hendrixSprite, frames: frames([[104, 0, 388, 615], [671, 16, 391, 599], [83, 630, 453, 614], [670, 661, 435, 583]])}},
   clapton: {background: pageClapton, frame: pageClaptonFrame, guitar: {url: claptonSprite, frames: frames([[143, 1, 409, 612], [722, 28, 436, 585], [106, 636, 428, 597], [725, 668, 453, 565]])}},
   kravitz: {background: pageKravitz, frame: pageKravitzFrame, guitar: {url: kravitzSprite, frames: frames([[115, 0, 443, 617], [727, 21, 424, 596], [49, 637, 466, 599], [700, 653, 485, 583]])}},
+  henson: {background: pageHenson, frame: pageHensonFrame, guitar: {url: hensonSprite, frames: frames([[139, 8, 396, 608], [728, 25, 432, 592], [116, 638, 408, 593], [739, 665, 438, 565]])}},
+  santana: {background: pageSantana, frame: pageSantanaFrame, guitar: {url: santanaSprite, frames: frames([[136, 6, 413, 607], [718, 28, 433, 585], [106, 646, 422, 583], [718, 668, 450, 563]])}},
+  may: {background: pageMay, frame: pageMayFrame, guitar: {url: maySprite, frames: frames([[141, 7, 405, 600], [721, 15, 424, 594], [99, 630, 423, 593], [725, 655, 442, 569]])}},
+  nuno: {background: pageNuno, frame: pageNunoFrame, guitar: {url: nunoSprite, frames: frames([[135, 9, 401, 611], [726, 12, 425, 609], [95, 636, 410, 603], [708, 645, 464, 594]])}},
   offspring: {background: pageOffspring, frame: pageOffspringFrame, guitar: {url: offspringSprite, frames: frames([[139, 0, 384, 614], [717, 8, 440, 606], [95, 621, 436, 614], [710, 660, 468, 574]])}},
   greenday: {background: pageGreenday, frame: pageGreendayFrame, guitar: {url: greendaySprite, frames: frames([[151, 3, 415, 617], [739, 25, 426, 594], [83, 643, 477, 595], [724, 700, 469, 537]])}},
 };
@@ -105,7 +122,7 @@ const local = {
 let ctx, engine, looper, live, meterTimer;
 let saved = [], files = [], current = structuredClone(complete(BUILTINS[0]));
 let status = {state: 'stopped', pos: 0, length: 0, beat: 1, has: Array(6).fill(false), undo: Array(6).fill(false), rec: null};
-const tracks = Array.from({length: 6}, () => ({data: null, gain: 1, mute: false, solo: false, sound: ''}));
+const tracks = Array.from({length: 6}, () => ({data: null, gain: 1, mute: false, solo: false, sound: '', fadeIn: 0, fadeOut: 0}));
 let selected = 0, msgTimer, takeWaiters = [];
 
 function say(text, ms = 5000) {
@@ -119,7 +136,7 @@ async function start() {
   $('start').disabled = true;
   try {
     // The captures were made at 48 kHz.
-    ctx ??= new AudioContext({latencyHint: 0, sampleRate: 48000});
+    ctx ??= new AudioContext({latencyHint: 0, sampleRate: 48000, ...(small() ? {renderSizeHint: 64} : {})});
     await ctx.resume();
     if (!engine) {
       engine = await createEngine(ctx, async id => (await store.get('files', id))?.data ?? null);
@@ -202,11 +219,14 @@ async function setOutput(id) {
   if (!ctx.setSinkId) return;
   try { await ctx.setSinkId(id === 'default' ? '' : id); $('out').value = id; } catch { say('Sortie indisponible.'); }
 }
+// Chrome can work in packets of 64 samples instead of 128. Phones start without: heavy amps may crackle there.
+const canSmall = typeof AudioContext === 'function' && 'renderQuantumSize' in AudioContext.prototype;
+const small = () => canSmall && (local.get('small') ?? (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'off' : 'on')) === 'on';
 const estimate = () => Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0) + (live?.latency || 0)) * ctx.sampleRate);
 function latencySamples() { return Number(local.get('latency') ?? estimate()); }
 function showLatency() {
   const ms = n => Math.round(n / ctx.sampleRate * 1000);
-  $('latency').textContent = `Délai estimé ${ms(estimate())} ms` + (local.get('latency') ? ` · boucles calées à ${ms(latencySamples())} ms` : '');
+  $('latency').textContent = `Délai estimé ${ms(estimate())} ms` + (ctx.renderQuantumSize ? ` · paquets de ${ctx.renderQuantumSize}` : '') + (local.get('latency') ? ` · boucles calées à ${ms(latencySamples())} ms` : '');
 }
 function drumsBuffer() { return $('drums').value ? renderBar($('drums').value, ctx.sampleRate, Number($('bpm').value), KITS) : null; }
 function pushSettings() {
@@ -251,6 +271,7 @@ function showPage(page) {
 }
 async function applyPreset() {
   renderMine();
+  renderFresh();
   if (!engine) return;
   for (const w of await engine.apply(current)) say(w);
 }
@@ -293,7 +314,7 @@ function renderGallery() {
   $('gallery').scrollLeft = scroll;
 }
 // The stored version of the sound being edited: what "Revenir" and a double-click go back to.
-const stored = () => allPresets().find(p => p.id === current.id) ?? builtin(pageOf(current).sound);
+const stored = () => allPresets().find(p => p.id === current.id) ?? (current.own ? blank(current.page) : builtin(pageOf(current).sound));
 const original = () => complete(stored());
 function ampPicks() {
   const select = (label, value, options, onPick) => {
@@ -331,15 +352,19 @@ function renderPage() {
 }
 function renderSounds() {
   const page = pageOf(current);
-  lastSound[page.id] = current;
+  // One's own sound belongs to no guitarist: it must not take the place of one of theirs.
+  lastSound[current.own ? 'mine' : page.id] = current;
+  document.body.toggleAttribute('data-own', !!current.own);
+  renderFresh();
   showPage(page);
-  $('presets').replaceChildren(...allPresets().filter(p => pageOf(p) === page).map(p => el('button', {textContent: p.name, className: p.id === current.id ? 'on' : '', onclick: () => choose(p)})));
+  $('presets').replaceChildren(...allPresets().filter(p => !p.own && pageOf(p) === page).map(p => el('button', {textContent: p.name, className: p.id === current.id ? 'on' : '', onclick: () => choose(p)})));
   $('about').textContent = current.hint || (current.pickup ? `Micro ${current.pickup.toLowerCase()}, tonalité à fond` : 'Tonalité à fond');
   $('delpreset').disabled = !saved.some(p => p.id === current.id);
   renderPage();
   renderGallery();
-
   renderPedals();
+  // Also lists the saved sounds as soon as they are read, before anything has been chosen.
+  renderMine();
 }
 // The pedalboard shares the notebook's dials; each footswitch turns its pedal on and off.
 function renderPedals() {
@@ -371,8 +396,10 @@ async function savePreset() {
   if (name) await saveAs(name);
 }
 async function saveAs(name) {
-  const existing = saved.find(p => p.name === name && pageOf(p) === pageOf(current));
+  const existing = saved.find(p => p.name === name && !!p.own === !!current.own && (p.own || pageOf(p) === pageOf(current)));
   const preset = {...structuredClone(current), id: existing?.id ?? 'user-' + Date.now(), name, song: 'votre son'};
+  // Once kept, the draft is no longer one.
+  if (current.own) delete lastSound.mine;
   await store.put('presets', preset);
   saved = await store.all('presets');
   choose(preset);
@@ -384,11 +411,24 @@ let shownMine = null;
 function renderMine() {
   const page = pageOf(current), kept = saved.some(p => p.id === current.id);
   // The name field follows the sound, but not while another is being typed for it.
-  if (shownMine !== current) { shownMine = current; $('mine-name').value = current.name; $('share-box').hidden = true; }
-  $('mine-state').textContent = `Guitariste : ${page.artist}. ` + (sameSound(current, original()) ? (kept ? 'Son enregistré.' : 'Son d’origine.') : 'Modifié, pas encore enregistré.');
+  if (shownMine !== current) { shownMine = current; $('mine-name').value = current.id === 'mine' ? '' : current.name; $('share-box').hidden = true; }
+  $('mine-state').textContent = (current.own ? 'Ton propre son. ' : `Guitariste : ${page.artist}. `) + (sameSound(current, original()) ? (kept ? 'Son enregistré.' : current.own ? 'Tout est encore à zéro.' : 'Son d’origine.') : 'Modifié, pas encore enregistré.');
   $('mine-list').replaceChildren(...saved.map(p => el('button', {type: 'button', className: p.id === current.id ? 'on' : '',
-    textContent: `${p.name} · ${pageOf(p).artist}`, onclick: () => choose(p)})));
+    textContent: `${p.name} · ${p.own ? 'à moi' : pageOf(p).artist}`, onclick: () => choose(p)})));
   $('mine-none').hidden = saved.length > 0;
+  $('mine-del').hidden = !kept;
+}
+// The head of the pedalboard: says whose sound the pedals are setting, and starts one from nothing.
+const draft = () => { const d = lastSound.mine; return d?.id === 'mine' && !sameSound(d, blank(d.page)) ? d : null; };
+function renderFresh() {
+  const kept = draft();
+  $('sound-now').textContent = current.own ? `Tu règles ton son : « ${current.name} »` : `Tu règles « ${current.name} » (${pageOf(current).artist})`;
+  $('new-sound').textContent = current.own ? 'Tout remettre à zéro' : 'Créer mon son de zéro';
+  $('draft').hidden = !kept || kept === current;
+}
+function startSound() {
+  if (draft() && !confirm('Effacer le son que tu as commencé et repartir de zéro ?')) return;
+  choose(blank(shownPage ?? current.page));
 }
 function share() {
   const name = $('mine-name').value.trim() || current.name;
@@ -446,6 +486,7 @@ function onLooper({data: m}) {
   if (m.type === 'take') {
     const t = tracks[m.index];
     t.data = m.data;
+    if (!m.data) { t.fadeIn = t.fadeOut = 0; if (zone?.track === m.index) zone = null; }
     drawWave(m.index);
     takeWaiters.shift()?.();
   } else if (m.type === 'status') {
@@ -494,18 +535,59 @@ function renderTracks() {
   $('newsong').textContent = armed === 'all' ? 'Tout effacer ?' : 'Tout effacer';
   $('tracks').replaceChildren(...tracks.map((t, i) => {
     const toggle = (key, label, title) => el('button', {textContent: label, title, className: t[key] ? 'on' : '', onclick: () => { t[key] = !t[key]; send('track', i, {[key]: t[key]}); renderTracks(); }});
-    const canvas = el('canvas', {id: 'wave' + i, width: 600, height: 42, onclick: () => select(i)});
+    const canvas = el('canvas', {id: 'wave' + i, width: 600, height: 56, title: 'Glissez pour choisir une partie à effacer'});
+    pickZone(canvas, i);
     return el('div', {className: 'track' + (i === selected ? ' sel' : '')},
       el('div', {className: 'name', onclick: () => select(i)}, `Piste ${i + 1}`, el('small', {textContent: status.rec === i ? '● en cours' : status.has[i] ? t.sound : 'vide'})),
       canvas,
       el('div', {className: 'row'},
         el('input', {type: 'range', min: 0, max: 1.5, step: 0.05, value: t.gain, title: 'Volume', oninput: e => { t.gain = Number(e.target.value); send('track', i, {gain: t.gain}); }}),
         toggle('mute', 'Muet'), toggle('solo', 'Solo'),
-        el('button', {textContent: '↶', title: 'Annuler la dernière prise (Z)', disabled: !status.undo[i], onclick: () => send('undo', i)}),
+        el('button', {textContent: '↶', title: 'Annuler la dernière prise ou le dernier effacement (Z)', disabled: !status.undo[i], onclick: () => send('undo', i)}),
         el('button', {textContent: armed === i ? 'Effacer ?' : '🗑', title: 'Effacer la piste', className: armed === i ? 'on' : '', disabled: !status.has[i] && status.rec !== i,
-          onclick: () => twice(i, () => send('clear', i))})));
+          onclick: () => twice(i, () => send('clear', i))})),
+      status.has[i] && t.data ? retouch(t, i) : '');
   }));
   tracks.forEach((_, i) => drawWave(i));
+}
+// The part of a track chosen with the finger or the mouse, in parts of the loop (0 to 1).
+let zone = null;
+function pickZone(canvas, i) {
+  let from = null;
+  const at = e => { const r = canvas.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+  const reach = e => {
+    const to = at(e);
+    zone = Math.abs(to - from) > 0.008 ? {track: i, from: Math.min(from, to), to: Math.max(from, to)} : null;
+    tracks.forEach((_, k) => drawWave(k));
+    showZone();
+  };
+  canvas.onpointerdown = e => { if (!tracks[i].data) return select(i); from = at(e); canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = e => { if (from !== null) reach(e); };
+  canvas.onpointerup = e => { if (from === null) return; reach(e); from = null; select(i); };
+  canvas.onpointercancel = () => { from = null; };
+}
+const seconds = v => v.toLocaleString('fr-BE', {maximumFractionDigits: 1}) + ' s';
+function showZone() {
+  tracks.forEach((t, i) => {
+    const button = $('erase' + i);
+    if (!button) return;
+    const here = zone?.track === i;
+    button.disabled = !here || status.rec !== null;
+    button.textContent = here ? `Effacer la partie choisie (${seconds((zone.to - zone.from) * t.data.length / ctx.sampleRate)})` : 'Effacer la partie choisie';
+  });
+}
+// Under a recorded track: erase the chosen part, and fade its start and end.
+function retouch(t, i) {
+  const most = Math.min(8, t.data.length / ctx.sampleRate / 2);
+  const fader = (key, label) => {
+    const value = el('b', {textContent: seconds(t[key])});
+    return el('label', {}, label, el('input', {type: 'range', min: 0, max: most.toFixed(1), step: 0.1, value: t[key], oninput: e => {
+      t[key] = Number(e.target.value); value.textContent = seconds(t[key]); send('track', i, {[key]: t[key]}); drawWave(i);
+    }}), value);
+  };
+  const erase = el('button', {id: 'erase' + i, onclick: () => { send('erase', i, zone.from, zone.to); zone = null; showZone(); }});
+  setTimeout(showZone);
+  return el('div', {className: 'retouch'}, erase, fader('fadeIn', 'Fondu au début'), fader('fadeOut', 'Fondu à la fin'));
 }
 function drawWave(i) {
   const canvas = $('wave' + i);
@@ -514,13 +596,23 @@ function drawWave(i) {
   g.clearRect(0, 0, w, h);
   if (data) {
     g.fillStyle = tracks[i].mute ? '#a9a494' : '#c4573f';
-    const step = data.length / w;
+    const step = data.length / w, t = tracks[i];
     for (let x = 0; x < w; x++) {
       let peak = 0;
       for (let k = Math.floor(x * step); k < (x + 1) * step; k += 16) peak = Math.max(peak, Math.abs(data[k] || 0));
-      const y = Math.max(1, Math.min(1, peak * 1.6) * h);
+      const y = Math.max(1, Math.min(1, peak * 1.6) * h * fade(t, Math.floor(x * step), data.length, ctx.sampleRate));
       g.fillRect(x, (h - y) / 2, 1, y);
     }
+  }
+  if (data && (tracks[i].fadeIn || tracks[i].fadeOut)) {
+    const sr = ctx.sampleRate, t = tracks[i];
+    g.strokeStyle = '#302f2999'; g.lineWidth = 1.5; g.beginPath();
+    for (let x = 0; x <= w; x += 2) g.lineTo(x, h - 1 - (h - 2) * Math.max(0, fade(t, Math.min(data.length - 1, x / w * data.length), data.length, sr)));
+    g.stroke();
+  }
+  if (data && zone?.track === i) {
+    g.fillStyle = '#302f2933';
+    g.fillRect(zone.from * w, 0, (zone.to - zone.from) * w, h);
   }
   if (status.length && status.state !== 'stopped' && status.pos >= 0) {
     g.fillStyle = '#302f29';
@@ -542,7 +634,7 @@ async function saveSong() {
   if (!tracks.some(t => t.data)) return say('Aucune piste enregistrée.');
   if (await store.get('songs', id) && !confirm(`Remplacer « ${id} » ?`)) return;
   await store.put('songs', {id, bpm: status.bpm, bars: Number($('bars').value), drums: $('drums').value, rate: ctx.sampleRate,
-    tracks: tracks.flatMap((t, index) => t.data ? [{index, data: t.data, gain: t.gain, mute: t.mute, solo: t.solo, sound: t.sound}] : [])});
+    tracks: tracks.flatMap((t, index) => t.data ? [{index, data: t.data, gain: t.gain, mute: t.mute, solo: t.solo, sound: t.sound, fadeIn: t.fadeIn, fadeOut: t.fadeOut}] : [])});
   await listSongs(id);
   say(`« ${id} » sauvegardé.`);
 }
@@ -556,7 +648,8 @@ async function resample(data, from) {
   return (await off.startRendering()).getChannelData(0);
 }
 function resetTracks(list = []) {
-  tracks.forEach((t, i) => Object.assign(t, {data: null, gain: 1, mute: false, solo: false, sound: ''}, list.find(x => x.index === i)));
+  tracks.forEach((t, i) => Object.assign(t, {data: null, gain: 1, mute: false, solo: false, sound: '', fadeIn: 0, fadeOut: 0}, list.find(x => x.index === i)));
+  zone = null;
   renderTracks();
 }
 async function openSong() {
@@ -580,14 +673,23 @@ function download(name, channels) {
 function exportWav(separate) {
   const name = $('songname').value.trim() || 'morceau', used = tracks.flatMap((t, i) => t.data ? [{...t, i}] : []);
   if (!used.length) return say('Aucune piste à exporter.');
-  if (separate) return used.forEach(t => download(`${name} - piste ${t.i + 1}.wav`, [t.data]));
+  const faded = t => t.data.map((v, k) => v * fade(t, k, t.data.length, ctx.sampleRate));
+  if (separate) return used.forEach(t => download(`${name} - piste ${t.i + 1}.wav`, [faded(t)]));
   const solo = used.some(t => t.solo), mix = new Float32Array(used[0].data.length);
-  for (const t of used) if (!t.mute && (!solo || t.solo)) t.data.forEach((v, k) => mix[k] += v * t.gain);
+  for (const t of used) if (!t.mute && (!solo || t.solo)) faded(t).forEach((v, k) => mix[k] += v * t.gain);
   download(`${name}.wav`, [mix]);
 }
 
 // ---------- wiring ----------
 $('start').onclick = start;
+$('small').checked = small();
+$('small-box').hidden = !canSmall;
+$('small').onchange = () => {
+  local.set('small', $('small').checked ? 'on' : 'off');
+  // The packet size is chosen when the sound starts: a fresh start takes it up.
+  if (ctx && confirm('Recharger la page pour appliquer ? Les réglages de pédales et les boucles non enregistrés seront perdus.')) location.reload();
+  else if (ctx) say('Ce sera pris en compte au prochain chargement de la page.');
+};
 $('in').onchange = async e => { local.set('input', e.target.value); await openInput(e.target.value); showLatency(); };
 $('channel').onchange = () => openInput($('in').value);
 $('out').onchange = e => { local.set('output', e.target.value); setOutput(e.target.value); };
@@ -609,6 +711,8 @@ $('noise').onclick = async () => {
 $('ingain').oninput = e => live?.setGainDb(Number(e.target.value));
 $('mine-save').onclick = () => { const name = $('mine-name').value.trim(); if (name) saveAs(name); else { say('Donne un nom à ton son.'); $('mine-name').focus(); } };
 $('mine-share').onclick = share;
+$('new-sound').onclick = startSound;
+$('draft').onclick = () => choose(lastSound.mine);
 // The sheet starts out beside the pedals on a computer, and folded away on a phone.
 const phone = matchMedia('(max-width:820px),(pointer:coarse) and (max-height:540px)');
 const showMine = open => { $('mine-dock').classList.toggle('open', open); $('mine-toggle').setAttribute('aria-expanded', String(open)); };
@@ -625,7 +729,15 @@ addEventListener('hashchange', receiveFromAddress);
 $('save').onclick = saveCurrent;
 $('saveas').onclick = savePreset;
 $('revert').onclick = () => choose(stored());
-$('delpreset').onclick = async () => { if (!confirm(`Supprimer « ${current.name} » ?`)) return; await store.del('presets', current.id); saved = await store.all('presets'); choose(builtin(pageOf(current).sound)); };
+async function removeCurrent() {
+  if (!confirm(`Supprimer « ${current.name} » ?`)) return;
+  await store.del('presets', current.id);
+  saved = await store.all('presets');
+  // Back to where it came from: nothing for one's own sound, the guitarist's for the others.
+  choose(current.own ? blank(current.page) : builtin(pageOf(current).sound));
+}
+$('delpreset').onclick = removeCurrent;
+$('mine-del').onclick = removeCurrent;
 $('namfile').onchange = e => importFile(e.target, 'nam', 'amp');
 $('irfile').onchange = e => importFile(e.target, 'ir', 'cab');
 $('rec').onclick = record;
@@ -689,7 +801,8 @@ addEventListener('sg:carte', () => { document.body.dataset.view = 'carte'; docum
 const lastOf = page => lastSound[page.id] ?? builtin(page.sound);
 renderChooser($('choose'), PAGES, p => choose(lastOf(p)));
 const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () => current, last: p => complete(lastOf(p)),
-  sounds: page => allPresets().filter(p => pageOf(p) === page).map(complete),
+  // One's own sounds can go with any guitarist, on a postcard for instance.
+  sounds: page => [...allPresets().filter(p => p.own || pageOf(p) === page), ...(draft() ? [draft()] : [])].map(complete),
   select: preset => { current = structuredClone(complete(preset)); renderSounds(); applyPreset(); },
   level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click(),
   ctx: () => ctx, nodes: () => ({engine, looper}), latency: latencySamples});

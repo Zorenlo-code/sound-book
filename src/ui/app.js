@@ -3,6 +3,7 @@ import {createTuner} from './tuner.js';
 import looperWorklet from 'worklet:../core/looper-worklet.js';
 import {createEngine, moduleUrl, CABS} from './engine.js';
 import {AMPS, ampById} from '../core/amps.js';
+import {encodeSound, decodeSound, shareLink, sameSound} from '../core/share.js';
 import {BUILTINS, complete} from '../core/presets.js';
 import {PATTERNS, renderBar} from '../core/drums.js';
 import {KITS} from '../core/kits.js';
@@ -249,6 +250,7 @@ function showPage(page) {
   local.set('page', page.id);
 }
 async function applyPreset() {
+  renderMine();
   if (!engine) return;
   for (const w of await engine.apply(current)) say(w);
 }
@@ -329,7 +331,7 @@ function renderPage() {
 }
 function renderSounds() {
   const page = pageOf(current);
-  lastSound[page.id] = current.id;
+  lastSound[page.id] = current;
   showPage(page);
   $('presets').replaceChildren(...allPresets().filter(p => pageOf(p) === page).map(p => el('button', {textContent: p.name, className: p.id === current.id ? 'on' : '', onclick: () => choose(p)})));
   $('about').textContent = current.hint || (current.pickup ? `Micro ${current.pickup.toLowerCase()}, tonalité à fond` : 'Tonalité à fond');
@@ -366,13 +368,66 @@ async function saveCurrent() {
 }
 async function savePreset() {
   const name = prompt('Nom de votre son :', current.name)?.trim();
-  if (!name) return;
+  if (name) await saveAs(name);
+}
+async function saveAs(name) {
   const existing = saved.find(p => p.name === name && pageOf(p) === pageOf(current));
   const preset = {...structuredClone(current), id: existing?.id ?? 'user-' + Date.now(), name, song: 'votre son'};
   await store.put('presets', preset);
   saved = await store.all('presets');
   choose(preset);
   say(`« ${name} » enregistré.`);
+}
+
+// ---------- the pedalboard's own notebook: name, keep, share and receive a sound ----------
+let shownMine = null;
+function renderMine() {
+  const page = pageOf(current), kept = saved.some(p => p.id === current.id);
+  // The name field follows the sound, but not while another is being typed for it.
+  if (shownMine !== current) { shownMine = current; $('mine-name').value = current.name; $('share-box').hidden = true; }
+  $('mine-state').textContent = `Guitariste : ${page.artist}. ` + (sameSound(current, original()) ? (kept ? 'Son enregistré.' : 'Son d’origine.') : 'Modifié, pas encore enregistré.');
+  $('mine-list').replaceChildren(...saved.map(p => el('button', {type: 'button', className: p.id === current.id ? 'on' : '',
+    textContent: `${p.name} · ${pageOf(p).artist}`, onclick: () => choose(p)})));
+  $('mine-none').hidden = saved.length > 0;
+}
+function share() {
+  const name = $('mine-name').value.trim() || current.name;
+  const sound = {...current, name}, link = shareLink(sound);
+  $('share-box').hidden = false;
+  $('share-link').value = link;
+  $('share-note').textContent = !ampById(sound.amp) && sound.amp !== 'none' || !CABS[sound.cab] && sound.cab !== 'none'
+    ? 'Ton ampli ou baffle chargé depuis un fichier n’est pas compris dans le lien.' : 'Le lien contient tous les réglages. Envoie-le par message ou par mail.';
+  $('share-send').hidden = !navigator.share;
+  $('share-send').onclick = () => navigator.share({title: `Carnet de son : ${name}`, url: link}).catch(() => {});
+}
+async function copyLink() {
+  const field = $('share-link');
+  field.select();
+  try { await navigator.clipboard.writeText(field.value); } catch { if (!document.execCommand('copy')) return say('Copie impossible : sélectionne le lien et copie-le.'); }
+  say('Lien copié.');
+}
+// A sound from someone else is added beside one's own, never over them.
+async function receive(text) {
+  const {preset, missing} = decodeSound(text, {cabs: [...Object.keys(CABS), 'none']});
+  const twin = saved.find(p => sameSound(p, preset) && (p.name === preset.name || p.name.startsWith(preset.name + ' (')));
+  if (twin) { choose(twin); return say(`« ${twin.name} » est déjà dans tes sons.`); }
+  let name = preset.name;
+  for (let n = 2; saved.some(p => p.name === name); n++) name = `${preset.name} (${n})`;
+  const sound = {...preset, name, id: 'user-' + Date.now()};
+  await store.put('presets', sound);
+  saved = await store.all('presets');
+  choose(sound);
+  say(`« ${name} » ajouté à tes sons` + (missing.length ? ` (sans son ${missing.join(' ni son ')} d’origine, non compris dans le lien).` : '.'), 6000);
+}
+// A link opened in the browser offers its sound, then leaves the address clean.
+async function receiveFromAddress() {
+  if (!location.hash.startsWith('#son=')) return;
+  const text = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const {preset} = decodeSound(text, {cabs: [...Object.keys(CABS), 'none']});
+    if (confirm(`Ajouter le son « ${preset.name} » qu’on t’a envoyé ?`)) await receive(text);
+  } catch (e) { say(e.message); }
 }
 async function importFile(input, kind, key) {
   const file = input.files[0];
@@ -552,6 +607,21 @@ $('noise').onclick = async () => {
   say('Bruit mesuré : la porte de bruit est réglée juste au-dessus.');
 };
 $('ingain').oninput = e => live?.setGainDb(Number(e.target.value));
+$('mine-save').onclick = () => { const name = $('mine-name').value.trim(); if (name) saveAs(name); else { say('Donne un nom à ton son.'); $('mine-name').focus(); } };
+$('mine-share').onclick = share;
+// The sheet starts out beside the pedals on a computer, and folded away on a phone.
+const phone = matchMedia('(max-width:820px),(pointer:coarse) and (max-height:540px)');
+const showMine = open => { $('mine-dock').classList.toggle('open', open); $('mine-toggle').setAttribute('aria-expanded', String(open)); };
+showMine(!phone.matches && local.get('mine') !== 'shut');
+phone.addEventListener('change', () => showMine(!phone.matches && local.get('mine') !== 'shut'));
+$('mine-toggle').onclick = () => {
+  const open = !$('mine-dock').classList.contains('open');
+  showMine(open);
+  if (!phone.matches) local.set('mine', open ? 'open' : 'shut');
+};
+$('share-copy').onclick = copyLink;
+$('mine-add').onclick = async () => { try { await receive($('mine-paste').value); $('mine-paste').value = ''; } catch (e) { say(e.message); } };
+addEventListener('hashchange', receiveFromAddress);
 $('save').onclick = saveCurrent;
 $('saveas').onclick = savePreset;
 $('revert').onclick = () => choose(stored());
@@ -616,13 +686,13 @@ const tuner = createTuner({guitar: () => live, quiet, rate: () => ctx.sampleRate
 addEventListener('sg:home', () => document.body.hasAttribute('data-choose') ? popbook.close() : turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
 // « Carte postale » has the front page's paper, with the pop-up notebook alone on it: it opens by itself.
 addEventListener('sg:carte', () => { document.body.dataset.view = 'carte'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); popbook.open(); });
-const lastOf = page => allPresets().find(x => x.id === lastSound[page.id]) ?? builtin(page.sound);
+const lastOf = page => lastSound[page.id] ?? builtin(page.sound);
 renderChooser($('choose'), PAGES, p => choose(lastOf(p)));
 const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () => current, last: p => complete(lastOf(p)),
   sounds: page => allPresets().filter(p => pageOf(p) === page).map(complete),
   select: preset => { current = structuredClone(complete(preset)); renderSounds(); applyPreset(); },
   level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click(),
   ctx: () => ctx, nodes: () => ({engine, looper}), latency: latencySamples});
-Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); });
+Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); receiveFromAddress(); });
 // Used by test/levels.py to render sounds offline.
 window.studio = {createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};

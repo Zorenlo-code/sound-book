@@ -15,11 +15,44 @@ body[data-view=sons] main{max-width:none;margin:0}
 body[data-view=sons] main>section:not([data-view~=sons]),body[data-view=pedales] main>section:not([data-view~=pedales]),
 body[data-view=boucles] main>section:not([data-view=boucles]),body[data-view=accordeur] main>section:not([data-view=accordeur]),body[data-view=reglages] main>section:not([data-view=reglages]),body[data-view=carte] main>section{display:none}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button,select,input[type=number],#songname,.file{background:var(--shelf);color:var(--ink);border:1.5px solid var(--line);border-radius:4px 7px 4px 6px;padding:7px 12px;font:600 13px "Manrope Variable",system-ui;cursor:pointer}
+button,select,input[type=number],input[type=text],#songname,.file{background:var(--shelf);color:var(--ink);border:1.5px solid var(--line);border-radius:4px 7px 4px 6px;padding:7px 12px;font:600 13px "Manrope Variable",system-ui;cursor:pointer}
 button:hover,.file:hover{background:#e5e3d8}button:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #477f9b;outline-offset:3px}
 button.on{background:#31372f;border-color:#31372f;color:#f8f3e8}
-button.big{font-size:16px;padding:11px 20px}#rec.on{background:var(--red);border-color:var(--red);color:#fff}
+button.big{font-size:16px;padding:11px 20px}
+/* « Mon son »: a sheet of cardboard that stays beside the pedals while they scroll */
+body{--mine:clamp(230px,21vw,310px)}
+/* on a computer the tab sits on the sheet's left side; a touch slides the whole sheet off the edge */
+#mine-dock{display:flex;align-items:flex-start;position:fixed;z-index:6;right:0;top:25vh;pointer-events:none}
+#mine-toggle,#mine-toggle:hover{pointer-events:auto;position:relative;z-index:1;margin:26px -8px 0 0;padding:20px 9px 20px 12px;border:0;border-radius:0;writing-mode:vertical-rl;rotate:180deg;font:700 21px/1 var(--hand);color:var(--ink);background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(3px 2px 5px #3a281973);transition:margin .35s ease}
+#mine{pointer-events:auto;position:relative;margin-right:-9px;transition:margin .35s ease,visibility 0s;max-height:70vh;box-sizing:border-box;width:var(--mine);display:flex;flex-direction:column;gap:8px;overflow:auto;overscroll-behavior:contain;padding:24px 27px 20px 18px;background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(-4px 6px 10px #3a281973)}
+#share-box .row{flex-direction:column;align-items:stretch}#mine #share-link{flex:none;max-width:none}#mine #share-box .row>button{flex:none}
+#mine h2{font-size:28px;flex:none}#mine h3{font-size:21px;margin:6px 0 0}#mine p{margin:0;font-size:13px}
+#mine .row{gap:6px;flex:none}#mine label{display:flex;align-items:center;gap:6px;width:100%}
+#mine input[type=text]{cursor:text;box-sizing:border-box;width:100%;min-width:0;flex:1}
+#mine .row>button{flex:1}
+#mine-list{flex-direction:column;align-items:stretch;flex-wrap:nowrap;max-height:18vh;overflow:auto}
+#mine-list button{flex:none;text-align:left}
+#mine-dock:not(.open) #mine{margin-right:calc(-1 * var(--mine));visibility:hidden;transition:margin .35s ease,visibility 0s .35s}
+#mine-dock:not(.open) #mine-toggle{margin-right:-5px}
+body:not([data-view=pedales]) #mine-dock,body[data-choose] #mine-dock{display:none}
+@media (min-width:821px){body[data-view=pedales] main{max-width:calc(100vw - var(--side) - var(--mine) - 3vw)}
+  body[data-view=pedales]:has(#mine-dock:not(.open)) main{max-width:calc(79.5vw - var(--side))}}
+/* a phone has no room beside the pedals: the sheet is stuck to the top edge, its tab hanging below; a touch pulls it down */
+@media (max-width:820px),(pointer:coarse) and (max-height:540px){
+  body[data-view=pedales]:not([data-choose]) #mine-dock{display:flex;flex-direction:column-reverse;align-items:center;position:fixed;z-index:6;left:-9px;right:-9px;top:0;pointer-events:none}
+  body[data-view=pedales]:not([data-choose]) main{padding-top:52px}
+  #mine-dock #mine-toggle{writing-mode:horizontal-tb;rotate:none;margin:-7px 0 0;min-width:170px;padding:calc(17px + env(safe-area-inset-top)) 24px 11px;border:0;border-radius:0;font:700 23px/1.1 var(--hand);color:var(--ink);background:var(--card) center/100% 100% no-repeat;filter:drop-shadow(0 4px 6px #3a2819a6) drop-shadow(0 0 2px #3a281980)}
+  #mine-toggle::after{content:" ▾";font-size:15px}
+  #mine-dock.open #mine-toggle{padding-top:12px}
+  #mine-dock:not(.open) #mine{margin-right:0}
+  #mine-dock.open #mine-toggle::after{content:" ▴"}
+  #mine-dock #mine{position:static;box-sizing:border-box;width:100%;right:auto;top:auto;margin-top:-9px;max-height:0;padding-block:0;padding-inline:27px;visibility:hidden;pointer-events:auto;transition:max-height .3s ease,padding .3s ease,visibility 0s .3s}
+  #mine-dock.open#mine-dock #mine{max-height:calc(100vh - 160px);padding-block:calc(26px + env(safe-area-inset-top)) 20px;visibility:visible;transition:max-height .3s ease,padding .3s ease}
+  #mine h2{display:none}
+}
+@media (prefers-reduced-motion:reduce){#mine{transition:none!important}}
+#rec.on{background:var(--red);border-color:var(--red);color:#fff}
 .file input{display:none}
 label{display:flex;gap:6px;align-items:center}
 input[type=range]{accent-color:#6e8362;width:110px}
@@ -175,22 +208,23 @@ body[data-side=open] #side .flap{opacity:1;visibility:visible;translate:0 0;scal
 body[data-side=closed] #side .flap{rotate:11deg}
 #side .item{position:absolute;left:0;width:100%;height:6.6%;top:calc(var(--y) - 3.3%);padding:0;border:0;background:none;color:inherit;text-align:left}
 #side button.item{cursor:pointer}#side button.item:hover{background:none}
-#side .item img{position:absolute;left:calc(var(--w) * var(--x));top:50%;width:calc(var(--w) * var(--s));translate:-50% -50%;pointer-events:none;transition:scale .25s cubic-bezier(.3,1.7,.5,1),rotate .25s,filter .2s}
+#side .item img{position:absolute;left:calc(var(--w) * var(--x));top:50%;width:calc(var(--w) * var(--s) * var(--k,1));translate:-50% -50%;pointer-events:none;transition:scale .25s cubic-bezier(.3,1.7,.5,1),rotate .25s,filter .2s}
 #side button.item:hover img{scale:1.16;rotate:-6deg}
-#side .item[data-item=chevron]{--y:9%;--x:.529;--s:.2}
-#side .item[data-item=sons]{--y:15.7%;--x:.504;--s:.402}
-#side .item[data-item=carte]{--y:22.3%;--x:.508;--s:.44}
-#side .item[data-item=pedales]{--y:29%;--x:.51;--s:.452}
-#side .item[data-item=boucles]{--y:35.7%;--x:.513;--s:.406}
-#side .item[data-item=accordeur]{--y:42.3%;--x:.51;--s:.36}
-#side .item[data-item=count]{--y:49%;--x:.506;--s:.33}
-#side .item[data-item=rec]{--y:55.7%;--x:.5;--s:.303}
-#side .item[data-item=play]{--y:62.4%;--x:.51;--s:.322}
-#side .item[data-item=stop]{--y:69%;--x:.506;--s:.33}
+#side .item[data-item=chevron]{--y:6.2%;--x:.529;--s:.2}
+#side .item[data-item=sons]{--y:13.8%;--x:.504;--s:.402}
+#side .item[data-item=carte]{--y:21.8%;--x:.508;--s:.44}
+#side .item[data-item=pedales]{--y:29.8%;--x:.51;--s:.452}
+#side .item[data-item=boucles]{--y:37.8%;--x:.513;--s:.406}
+#side .item[data-item=accordeur]{--y:45.8%;--x:.51;--s:.36}
+#side .item[data-item=count]{--y:52.4%;--x:.506;--s:.33}
+#side .item[data-item=rec]{--y:57.8%;--x:.5;--s:.303}
+#side .item[data-item=play]{--y:63.8%;--x:.51;--s:.322}
+#side .item[data-item=stop]{--y:69.8%;--x:.506;--s:.33}
 #side .item[data-item=reglages]{--y:79.58%;--x:.513;--s:.429}
 body[data-side=open] #side .item[data-item=chevron] img{rotate:180deg}
+#side :is([data-item=sons],[data-item=carte],[data-item=pedales],[data-item=boucles],[data-item=accordeur]){--k:.86}
 /* the open view is circled in red pencil */
-#side .item[aria-current]::before{content:"";position:absolute;left:calc(var(--w) * .51);top:50%;width:calc(var(--w) * .68);height:calc(var(--w) * .6);translate:-50% -50%;rotate:-9deg;border:2.5px solid #c8503fd9;border-radius:52% 46% 55% 44%/47% 55% 43% 52%}
+#side .item[aria-current]::before{content:"";position:absolute;left:calc(var(--w) * .51);top:50%;width:calc(var(--w) * .62);height:calc(var(--w) * .54);translate:-50% -50%;rotate:-9deg;border:2.5px solid #c8503fd9;border-radius:52% 46% 55% 44%/47% 55% 43% 52%}
 #side .label{position:absolute;left:calc(var(--w) + 14px);top:50%;translate:0 -50%;font:700 23px/1 var(--hand);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s;margin:0}
 body[data-side=open] #side .label{opacity:1;visibility:visible;transition:opacity .25s .22s,visibility 0s .22s}
 #side .item[aria-current] .label{background:linear-gradient(#0000 66%,#c4573f55 66% 92%,#0000 92%)}
@@ -607,6 +641,30 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
   </div>
 </section>
 </main>
+<div id="mine-dock">
+<button type="button" id="mine-toggle" class="kraft" aria-controls="mine" aria-expanded="false">Mon son</button>
+<div id="mine" class="kraft" role="region" aria-label="Mon son">
+  <h2>Mon son</h2>
+  <p id="mine-state"></p>
+  <div class="row">
+    <label>Nom <input id="mine-name" type="text" maxlength="60" autocomplete="off"></label>
+    <button type="button" id="mine-save">Enregistrer</button>
+    <button type="button" id="mine-share">Partager</button>
+  </div>
+  <div id="share-box" hidden>
+    <div class="row"><input id="share-link" type="text" readonly aria-label="Lien de partage"><button type="button" id="share-copy">Copier le lien</button><button type="button" id="share-send" hidden>Envoyer…</button></div>
+    <p id="share-note"></p>
+  </div>
+  <h3>Mes sons enregistrés</h3>
+  <p id="mine-none">Aucun pour l’instant.</p>
+  <div id="mine-list" class="row"></div>
+  <h3>Ajouter un son reçu</h3>
+  <div class="row">
+    <input id="mine-paste" type="text" placeholder="Colle le lien" aria-label="Lien reçu" autocomplete="off">
+    <button type="button" id="mine-add">Ajouter</button>
+  </div>
+</div>
+</div>
 <div id="msg"></div>
 <script>/*APP*/</script>
 </body></html>

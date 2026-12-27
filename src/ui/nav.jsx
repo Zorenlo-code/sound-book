@@ -9,7 +9,6 @@ import sons from '../../assets/carnet/ico-note.webp';
 import pedales from '../../assets/carnet/ico-pedales.webp';
 import boucles from '../../assets/carnet/ico-boucles.webp';
 import carte from '../../assets/carnet/ico-carte.webp';
-import dash from '../../assets/carnet/ico-count.webp';
 import rec from '../../assets/carnet/ico-rec.webp';
 import play from '../../assets/carnet/ico-play.webp';
 import stop from '../../assets/carnet/ico-stop.webp';
@@ -60,10 +59,10 @@ function Sidebar() {
         {page('pedales', 'Pédalier', pedales)}
         {page('boucles', 'Boucles', boucles)}
         {page('accordeur', 'Accordeur', accordeur)}
-        <div className="item" data-item="count">
-          {t.count === '—' ? <img src={dash} alt="" /> : null}
-          <output>{t.count === '—' ? '' : t.count}</output>
-          <span className="label">Boucle</span>
+        {/* The loop's counter is not a button: it shows only during the count-in and while a loop runs. */}
+        <div className="item" data-item="count" hidden={t.count === '—'}>
+          <output>{t.count}</output>
+          <span className="label">Mesure · temps</span>
         </div>
         {item('rec', 'Enregistrer', rec, {onClick: click('rec'), 'data-rec': t.recording || undefined})}
         {item('play', 'Lire', play, {onClick: click('play'), 'data-live': (t.running && !t.recording) || undefined})}

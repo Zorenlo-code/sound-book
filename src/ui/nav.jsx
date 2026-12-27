@@ -12,6 +12,7 @@ import dash from '../../assets/carnet/ico-count.webp';
 import rec from '../../assets/carnet/ico-rec.webp';
 import play from '../../assets/carnet/ico-play.webp';
 import stop from '../../assets/carnet/ico-stop.webp';
+import accordeur from '../../assets/carnet/ico-accordeur.svg';
 import reglages from '../../assets/carnet/ico-reglages.webp';
 import power from '../../assets/carnet/ico-power.webp';
 
@@ -55,6 +56,7 @@ function Sidebar() {
           'aria-current': view === 'sons' ? 'page' : undefined})}
         {page('pedales', 'Pédalier', pedales)}
         {page('boucles', 'Boucles', boucles)}
+        {page('accordeur', 'Accordeur', accordeur)}
         <div className="item" data-item="count">
           {t.count === '—' ? <img src={dash} alt="" /> : null}
           <output>{t.count === '—' ? '' : t.count}</output>

@@ -47,7 +47,9 @@ export function createSketch({under, over, guitar, sound, shown}) {
   function corner() {
     const r = guitar.getBoundingClientRect();
     let left = r.x, top = r.y - r.height * 0.15, right = r.right + r.width * 0.15, bottom = Math.min(innerHeight, r.bottom + 6);
-    for (const paper of document.querySelectorAll('#stage .module, #about, #notebook, #cover')) {
+    // On a phone he stands in front of the papers, so they do not push his corner back.
+    const papers = getComputedStyle(guitar).position === 'fixed' ? [] : document.querySelectorAll('#stage .module, #about, #notebook, #cover');
+    for (const paper of papers) {
       const b = paper.getBoundingClientRect();
       if (b.bottom <= top || b.y >= bottom || b.right <= left || b.x >= right) continue;
       if (b.x > r.x + r.width / 2) right = Math.min(right, b.x - 3);

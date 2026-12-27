@@ -1,10 +1,10 @@
-// The drawn characters: the guitarist strums faster as the notes get faster, the sidekick (brick, TV carrier) jumps on a hard attack.
-import {createActivity, createStartle} from '../core/activity.js';
+// The drawn guitarist strums faster as the notes get faster. The little drawing of each page is part of its background.
+import {createActivity} from '../core/activity.js';
 
 const PLAYING = [1, 2, 3, 2];
 
 // A canvas showing one pose of a sprite sheet at a time, standing on its bottom edge.
-function sprite(canvas) {
+export function sprite(canvas) {
   const g = canvas.getContext('2d');
   let image = null, frames = [], shown = -1;
   const draw = i => {
@@ -20,7 +20,6 @@ function sprite(canvas) {
       image = null; shown = -1; g.clearRect(0, 0, canvas.width, canvas.height);
       canvas.hidden = !source;
       if (!source) return;
-      if (source.size) [canvas.width, canvas.height] = source.size;
       const next = new Image();
       this.source = source.url;
       next.onload = () => { if (this.source !== source.url) return; image = next; frames = source.frames; draw(0); };
@@ -30,9 +29,9 @@ function sprite(canvas) {
 }
 
 // `watch` sees every frame.
-export function createCharacters(guitarCanvas, sideCanvas, readLevel, watch = () => {}) {
-  const activity = createActivity(), startle = createStartle();
-  const guitar = sprite(guitarCanvas), side = sprite(sideCanvas);
+export function createCharacters(guitarCanvas, readLevel, watch = () => {}) {
+  const activity = createActivity();
+  const guitar = sprite(guitarCanvas);
   let step = 0, last = performance.now();
   function tick(now) {
     const level = readLevel();
@@ -42,13 +41,12 @@ export function createCharacters(guitarCanvas, sideCanvas, readLevel, watch = ()
     last = now;
     guitarCanvas.dataset.fps = fps.toFixed(1);
     guitar.draw(playing ? PLAYING[Math.floor(step) % PLAYING.length] : 0);
-    side.draw(startle.feed(level, now));
     watch({level, playing, onset, now});
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
   return {
-    set threshold(v) { activity.threshold = v; startle.threshold = v * 3.6; },
-    show(cast) { guitar.load(cast.guitar); side.load(cast.startled); },
+    set threshold(v) { activity.threshold = v; },
+    show(cast) { guitar.load(cast.guitar); },
   };
 }

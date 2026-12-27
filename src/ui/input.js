@@ -13,10 +13,11 @@ export async function openGuitar(ctx, {deviceId, channel = 0, onEnded}) {
   const source = ctx.createMediaStreamSource(stream), splitter = ctx.createChannelSplitter(count);
   const output = new GainNode(ctx, {channelCount: 1, channelCountMode: 'explicit'});
   const meter = new AnalyserNode(ctx, {fftSize: 2048});
-  source.connect(splitter); splitter.connect(output, Math.min(channel, count - 1)); output.connect(meter);
+  const pitch = new AnalyserNode(ctx, {fftSize: 4096});   // long enough for a low D, for the tuner
+  source.connect(splitter); splitter.connect(output, Math.min(channel, count - 1)); output.connect(meter); output.connect(pitch);
   track.addEventListener('ended', () => onEnded?.());
   return {
-    output, meter, deviceId: settings.deviceId, latency: settings.latency || 0,
+    output, meter, pitch, deviceId: settings.deviceId, latency: settings.latency || 0,
     setGainDb(db) { output.gain.value = 10 ** (db / 20); },
     close() { stream.getTracks().forEach(t => t.stop()); source.disconnect(); output.disconnect(); },
   };

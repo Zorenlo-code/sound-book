@@ -1,30 +1,52 @@
 import {openGuitar} from './input.js';
+import {createTuner} from './tuner.js';
 import looperWorklet from 'worklet:../core/looper-worklet.js';
 import {createEngine, moduleUrl, CABS} from './engine.js';
 import {AMPS, ampById} from '../core/amps.js';
 import {BUILTINS, complete} from '../core/presets.js';
 import {PATTERNS, renderBar} from '../core/drums.js';
+import {KITS} from '../core/kits.js';
 import {encodeWav} from '../core/wav.js';
 import * as store from './store.js';
 import './nav.jsx';
 import {renderModules} from './paper.js';
 import {createCharacters} from './guitarist.js';
 import {createSketch} from './sketch.js';
-import {PAGES, PEDALS} from '../core/notebook.js';
+import {PAGES, PEDALS, BOXES, EXTRAS} from '../core/notebook.js';
+import {capture} from '../core/stompboxes.js';
 import pageBrick from '../../assets/carnet/page-brick.webp';
 import gilmourSprite from '../../assets/carnet/guitarist-gilmour.webp';
-import brickSprite from '../../assets/carnet/brick.webp';
-import tvSprite from '../../assets/carnet/tv.webp';
 import {turnPage, isTurning} from './turn.js';
 import {renderChooser} from './chooser.js';
+import {createPopbook} from './popbook.js';
 import pageHome from '../../assets/carnet/page-home.webp';
 import pageHomeTall from '../../assets/carnet/page-home-tall.webp';
 import pageGod from '../../assets/carnet/page-god.webp';
 import vaiSprite from '../../assets/carnet/guitarist-vai.webp';
-import angelSprite from '../../assets/carnet/angel.webp';
+import pageKravitz from '../../assets/carnet/page-kravitz.webp';
+import kravitzSprite from '../../assets/carnet/guitarist-kravitz.webp';
+import pageOffspring from '../../assets/carnet/page-offspring.webp';
+import offspringSprite from '../../assets/carnet/guitarist-offspring.webp';
+import pageClapton from '../../assets/carnet/page-clapton.webp';
+import claptonSprite from '../../assets/carnet/guitarist-clapton.webp';
+import pageGreenday from '../../assets/carnet/page-greenday.webp';
+import greendaySprite from '../../assets/carnet/guitarist-greenday.webp';
+import pageCobain from '../../assets/carnet/page-cobain.webp';
+import cobainSprite from '../../assets/carnet/guitarist-cobain.webp';
+import pageAngus from '../../assets/carnet/page-angus.webp';
+import angusSprite from '../../assets/carnet/guitarist-angus.webp';
+import pageSrv from '../../assets/carnet/page-srv.webp';
+import srvSprite from '../../assets/carnet/guitarist-srv.webp';
+import pageEdge from '../../assets/carnet/page-edge.webp';
+import edgeSprite from '../../assets/carnet/guitarist-edge.webp';
+import pageSatriani from '../../assets/carnet/page-satriani.webp';
+import satrianiSprite from '../../assets/carnet/guitarist-satriani.webp';
+import pageVanhalen from '../../assets/carnet/page-vanhalen.webp';
+import vanhalenSprite from '../../assets/carnet/guitarist-vanhalen.webp';
+import pageHendrix from '../../assets/carnet/page-hendrix.webp';
+import hendrixSprite from '../../assets/carnet/guitarist-hendrix.webp';
 import pageDoor from '../../assets/carnet/page-door.webp';
 import slashSprite from '../../assets/carnet/guitarist-slash.webp';
-import doorSprite from '../../assets/carnet/door.webp';
 import pageMoney from '../../assets/carnet/page-money.webp';
 import knopflerSprite from '../../assets/carnet/guitarist-knopfler.webp';
 import paperTexture from '../../assets/carnet/paper.webp';
@@ -40,15 +62,21 @@ const $ = id => document.getElementById(id);
 const frames = list => list.map(([x, y, w, h]) => ({x, y, w, h}));
 // The drawings of each page.
 const ART = {
-  money: {background: pageMoney, guitar: {url: knopflerSprite, frames: frames([[0, 0, 477, 594], [481, 0, 477, 576], [0, 598, 477, 583], [481, 598, 477, 549]])},
-    // The sidekick of a page jumps on hard attacks.
-    startled: {url: tvSprite, size: [480, 320], frames: frames([[74, 132, 476, 378], [688, 131, 496, 373], [46, 694, 530, 446], [647, 742, 568, 397]]), label: 'Un livreur et sa télévision, qui trébuchent aux attaques'}},
-  gilmour: {background: pageBrick, guitar: {url: gilmourSprite, frames: frames([[0, 0, 470, 581], [474, 0, 470, 549], [0, 585, 470, 572], [474, 585, 470, 546]])},
-    startled: {url: brickSprite, size: [256, 256], frames: frames([[159, 158, 276, 370], [736, 87, 391, 440], [133, 686, 371, 477], [688, 801, 429, 367]]), label: 'Une petite brique qui sursaute aux attaques'}},
-  vai: {background: pageGod, guitar: {url: vaiSprite, frames: frames([[167, 8, 412, 588], [760, 30, 433, 566], [75, 636, 481, 597], [743, 687, 472, 544]])},
-    startled: {url: angelSprite, size: [256, 256], frames: frames([[190, 49, 249, 513], [722, 98, 405, 461], [111, 631, 375, 569], [746, 716, 358, 495]]), label: 'Un petit ange qui perd son auréole aux attaques'}},
-  slash: {background: pageDoor, guitar: {url: slashSprite, frames: frames([[160, 5, 383, 600], [750, 22, 407, 582], [70, 627, 476, 610], [741, 677, 452, 559]])},
-    startled: {url: doorSprite, size: [256, 256], frames: frames([[153, 94, 341, 445], [736, 85, 370, 458], [122, 657, 373, 558], [744, 702, 364, 469]]), label: 'La porte du paradis, qui s’ouvre en sursaut aux attaques'}},
+  money: {background: pageMoney, guitar: {url: knopflerSprite, frames: frames([[0, 0, 477, 594], [481, 0, 477, 576], [0, 598, 477, 583], [481, 598, 477, 549]])}},
+  gilmour: {background: pageBrick, guitar: {url: gilmourSprite, frames: frames([[0, 0, 470, 581], [474, 0, 470, 549], [0, 585, 470, 572], [474, 585, 470, 546]])}},
+  vai: {background: pageGod, guitar: {url: vaiSprite, frames: frames([[167, 8, 412, 588], [760, 30, 433, 566], [75, 636, 481, 597], [743, 687, 472, 544]])}},
+  slash: {background: pageDoor, guitar: {url: slashSprite, frames: frames([[160, 5, 383, 600], [750, 22, 407, 582], [70, 627, 476, 610], [741, 677, 452, 559]])}},
+  cobain: {background: pageCobain, guitar: {url: cobainSprite, frames: frames([[75, 9, 409, 610], [637, 34, 406, 584], [100, 639, 410, 604], [625, 702, 439, 539]])}},
+  angus: {background: pageAngus, guitar: {url: angusSprite, frames: frames([[163, 15, 399, 607], [730, 39, 431, 583], [91, 642, 453, 603], [654, 689, 515, 553]])}},
+  srv: {background: pageSrv, guitar: {url: srvSprite, frames: frames([[115, 0, 452, 616], [714, 20, 465, 595], [80, 635, 480, 615], [695, 667, 487, 581]])}},
+  edge: {background: pageEdge, guitar: {url: edgeSprite, frames: frames([[121, 13, 428, 606], [709, 32, 450, 588], [104, 646, 420, 596], [715, 690, 467, 551]])}},
+  satriani: {background: pageSatriani, guitar: {url: satrianiSprite, frames: frames([[154, 17, 417, 590], [736, 50, 438, 557], [103, 651, 445, 587], [711, 689, 483, 546]])}},
+  vanhalen: {background: pageVanhalen, guitar: {url: vanhalenSprite, frames: frames([[138, 3, 413, 613], [727, 27, 451, 590], [49, 641, 472, 605], [708, 654, 495, 590]])}},
+  hendrix: {background: pageHendrix, guitar: {url: hendrixSprite, frames: frames([[104, 0, 388, 615], [671, 16, 391, 599], [83, 630, 453, 614], [670, 661, 435, 583]])}},
+  clapton: {background: pageClapton, guitar: {url: claptonSprite, frames: frames([[143, 1, 409, 612], [722, 28, 436, 585], [106, 636, 428, 597], [725, 668, 453, 565]])}},
+  kravitz: {background: pageKravitz, guitar: {url: kravitzSprite, frames: frames([[115, 0, 443, 617], [727, 21, 424, 596], [49, 637, 466, 599], [700, 653, 485, 583]])}},
+  offspring: {background: pageOffspring, guitar: {url: offspringSprite, frames: frames([[139, 0, 384, 614], [717, 8, 440, 606], [95, 621, 436, 614], [710, 660, 468, 574]])}},
+  greenday: {background: pageGreenday, guitar: {url: greendaySprite, frames: frames([[151, 3, 415, 617], [739, 25, 426, 594], [83, 643, 477, 595], [724, 700, 469, 537]])}},
 };
 const HK = /hughes|kettner|tubemeister|grandmeister|\bh ?& ?k\b/i;
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -109,11 +137,20 @@ async function start() {
     say(e.name === 'NotAllowedError' ? 'Chrome n’a pas accès au micro : cliquez sur l’icône à gauche de l’adresse et autorisez-le, puis réessayez.' : 'Impossible de démarrer : ' + e.message, 15000);
   }
 }
+// While tuning, the guitar is taken off the amp (loops keep playing).
+let quieted = false;
+function quiet(on) {
+  if (!live || on === quieted) return;
+  quieted = on;
+  if (on) live.output.disconnect(engine.input); else live.output.connect(engine.input);
+}
 async function openInput(deviceId) {
   live?.close();
   live = await openGuitar(ctx, {deviceId, channel: Number($('channel').value),
     onEnded: () => { say('Interface débranchée. Rebranchez-la puis cliquez sur « Rebrancher ».', 15000); $('start').disabled = false; $('start').textContent = 'Rebrancher'; }});
   live.output.connect(engine.input);
+  quieted = false;
+  tuner.update();
   live.setGainDb(Number($('ingain').value));
   clearInterval(meterTimer);
   const buf = new Float32Array(live.meter.fftSize);
@@ -153,11 +190,11 @@ function showLatency() {
   const ms = n => Math.round(n / ctx.sampleRate * 1000);
   $('latency').textContent = `Délai estimé ${ms(estimate())} ms` + (local.get('latency') ? ` · boucles calées à ${ms(latencySamples())} ms` : '');
 }
-function drumsBuffer() { return $('drums').value ? renderBar($('drums').value, ctx.sampleRate, Number($('bpm').value)) : null; }
+function drumsBuffer() { return $('drums').value ? renderBar($('drums').value, ctx.sampleRate, Number($('bpm').value), KITS) : null; }
 function pushSettings() {
   send('config', {bpm: Number($('bpm').value), bars: Number($('bars').value), latency: latencySamples(), click: $('click').checked, drumGain: Number($('drumgain').value)});
   if (!status.length) send('setDrums', drumsBuffer());
-  else send('setDrums', $('drums').value ? renderBar($('drums').value, ctx.sampleRate, status.bpm) : null);
+  else send('setDrums', $('drums').value ? renderBar($('drums').value, ctx.sampleRate, status.bpm, KITS) : null);
 }
 
 // ---------- sounds ----------
@@ -166,13 +203,29 @@ const pageOf = preset => PAGES.find(p => p.id === preset.page) ?? PAGES[0];
 const builtin = id => BUILTINS.find(p => p.id === id);
 const lastSound = {};
 let shownPage = null, characters = null;
+// Pages that have no layout of their own in the stylesheet: the name is drawn on the page, the papers are placed by rows.
+function placeRows(page) {
+  page.rows.forEach((row, r) => {
+    const weights = row.map(m => Math.max(2, m.knobs.length + (m.id === 'amp' ? 0.5 : 0)));
+    const gap = 1.8, from = r ? 19 : 0, room = (r ? 81 : 98.3) - gap * (row.length - 1);
+    // Few small papers on the lower row are not stretched across the whole page.
+    const unit = Math.min(room / weights.reduce((a, b) => a + b), r ? 8.5 : Infinity);
+    let x = from;
+    row.forEach((m, i) => {
+      const e = document.querySelector(`#modules [data-module="${m.id}"]`), w = weights[i] * unit;
+      for (const [name, value] of [['--x', x + '%'], ['--w', w + '%'], ['--y', r ? '54%' : '8%'], ['--h', r ? '36%' : '42%']]) e.style.setProperty(name, value);
+      e.classList.add('auto');
+      x += w + gap;
+    });
+  });
+}
 function showPage(page) {
   if (shownPage === page.id) return;
   shownPage = page.id;
   document.body.dataset.page = page.id;
   document.documentElement.style.setProperty('--page', `url(${ART[page.id].background})`);
   characters.show(ART[page.id]);
-  $('sidekick').setAttribute('aria-label', ART[page.id].startled.label);
+  document.body.toggleAttribute('data-rows', !!page.rows);
   $('guitarist').setAttribute('aria-label', `${page.artist} dessiné, qui joue avec vous`);
   $('page').setAttribute('aria-label', `Carnet de son : ${page.title}, ${page.artist}`);
   local.set('page', page.id);
@@ -237,15 +290,24 @@ function ampPicks() {
 }
 function modulationPick() {
   const e = el('select', {onchange: () => { current.mod.type = e.value; renderSounds(); applyPreset(); }},
-    ...[['off', 'Coupée'], ['chorus', 'Chorus'], ['phaser', 'Uni-Vibe (phaser)'], ['flanger', 'Flanger'], ['tremolo', 'Trémolo']].map(([value, textContent]) => el('option', {value, textContent, selected: value === current.mod.type})));
+    ...[['off', 'Coupée'], ['chorus', 'Chorus'], ['phaser', 'Phaser'], ['flanger', 'Flanger'], ['tremolo', 'Trémolo']].map(([value, textContent]) => el('option', {value, textContent, selected: value === current.mod.type})));
   e.setAttribute('aria-label', 'Type de modulation');
+  return el('div', {className: 'picks'}, e);
+}
+// The position of a captured pedal that has several, chosen from a menu.
+function positionPick(module) {
+  const e = el('select', {onchange: () => { current.stomp[module.box].pos = Number(e.value); applyPreset(); }},
+    ...capture(module.box).positions.map(([, textContent], i) => el('option', {value: i, textContent, selected: i === current.stomp[module.box].pos})));
+  e.setAttribute('aria-label', 'Position de ' + module.title);
   return el('div', {className: 'picks'}, e);
 }
 function renderPage() {
   const rooms = {room: 'Pièce courte', hall: 'Grande salle', spring: 'Ressort', plate: 'Plaque'}, page = pageOf(current);
   renderModules($('modules'), {modules: page.modules, preset: current, original: original(), notes: {...page.notes, reverb: rooms[current.reverb.type]},
-    extras: {amp: ampPicks(), modulation: modulationPick()},
+    extras: {amp: ampPicks(), modulation: modulationPick(),
+      ...Object.fromEntries(page.modules.filter(m => m.box && capture(m.box).positions.length > 1).map(m => [m.id, positionPick(m)]))},
     onChange: () => { applyPreset(); renderPedals(); }, onToggle: () => { renderSounds(); applyPreset(); }});
+  if (page.rows) placeRows(page);
 }
 function renderSounds() {
   const page = pageOf(current);
@@ -271,6 +333,11 @@ function renderPedals() {
     extras: {'p-overdrive': menu('Type de saturation', current.drive, [['off', 'coupée'], ['overdrive', 'overdrive'], ['distortion', 'distorsion'], ['fuzz', 'fuzz']]),
       'p-modulation': menu('Type de modulation', current.mod, [['off', 'coupée'], ['chorus', 'chorus'], ['phaser', 'phaser'], ['flanger', 'flanger'], ['tremolo', 'trémolo']])},
     onChange: () => { applyPreset(); renderPage(); }, onToggle: () => { renderSounds(); applyPreset(); }});
+  // A captured pedal with several positions gets a menu to pick one.
+  const positions = Object.fromEntries(BOXES.filter(b => capture(b.box).positions.length > 1).map(b => [b.id, positionPick(b)]));
+  for (const [root, modules] of [['captured', BOXES], ['extras', EXTRAS]])
+    renderModules($(root), {modules, preset: current, original: original(), extras: positions,
+      onChange: applyPreset, onToggle: () => { renderSounds(); applyPreset(); }});
 }
 async function saveCurrent() {
   if (!saved.some(p => p.id === current.id)) return savePreset();
@@ -341,7 +408,17 @@ function renderTransport() {
   tracks.forEach((_, i) => drawWave(i));
   dispatchEvent(new CustomEvent('sg:status', {detail: {count: text, recording: rec !== null, running: state !== 'stopped', filled: tracks.filter(t => t.hasData ?? t.filled ?? t.length).length}}));
 }
+// Erasing takes two taps on the same button: no browser dialog, which would freeze the page until answered.
+let armed = null, armTimer;
+function twice(key, erase) {
+  clearTimeout(armTimer);
+  const again = armed === key;
+  armed = again ? null : key;
+  if (again) erase(); else armTimer = setTimeout(() => { armed = null; renderTracks(); }, 4000);
+  renderTracks();
+}
 function renderTracks() {
+  $('newsong').textContent = armed === 'all' ? 'Tout effacer ?' : 'Tout effacer';
   $('tracks').replaceChildren(...tracks.map((t, i) => {
     const toggle = (key, label, title) => el('button', {textContent: label, title, className: t[key] ? 'on' : '', onclick: () => { t[key] = !t[key]; send('track', i, {[key]: t[key]}); renderTracks(); }});
     const canvas = el('canvas', {id: 'wave' + i, width: 600, height: 42, onclick: () => select(i)});
@@ -352,7 +429,8 @@ function renderTracks() {
         el('input', {type: 'range', min: 0, max: 1.5, step: 0.05, value: t.gain, title: 'Volume', oninput: e => { t.gain = Number(e.target.value); send('track', i, {gain: t.gain}); }}),
         toggle('mute', 'Muet'), toggle('solo', 'Solo'),
         el('button', {textContent: '↶', title: 'Annuler la dernière prise (Z)', disabled: !status.undo[i], onclick: () => send('undo', i)}),
-        el('button', {textContent: '🗑', title: 'Effacer la piste', disabled: !status.has[i], onclick: () => confirm(`Effacer la piste ${i + 1} ?`) && send('clear', i)})));
+        el('button', {textContent: armed === i ? 'Effacer ?' : '🗑', title: 'Effacer la piste', className: armed === i ? 'on' : '', disabled: !status.has[i] && status.rec !== i,
+          onclick: () => twice(i, () => send('clear', i))})));
   }));
   tracks.forEach((_, i) => drawWave(i));
 }
@@ -477,7 +555,7 @@ $('opensong').onclick = openSong;
 $('delsong').onclick = async () => { const id = $('songs').value; if (id && confirm(`Supprimer « ${id} » ?`)) { await store.del('songs', id); await listSongs(); } };
 $('exportmix').onclick = () => exportWav(false);
 $('exporttracks').onclick = () => exportWav(true);
-$('newsong').onclick = () => { if (!confirm('Effacer toutes les pistes ?')) return; send('stop'); send('load', []); resetTracks(); $('songname').value = ''; };
+$('newsong').onclick = () => twice('all', () => { send('stop'); send('load', []); resetTracks(); $('songname').value = ''; });
 addEventListener('keydown', e => {
   if (!engine || e.defaultPrevented || e.metaKey || e.ctrlKey || e.target.matches('input:not([type=range]):not([type=checkbox]), select')) return;
   const key = e.key.toLowerCase();
@@ -495,15 +573,18 @@ for (const [name, url] of [['--texture', paperTexture], ['--tape', tape], ['--ho
 const heard = new Float32Array(1024);
 const sketch = createSketch({under: $('sketch-under'), over: $('sketch-over'), guitar: $('guitarist'), sound: () => current,
   shown: () => Object.hasOwn(ART, shownPage) && document.body.dataset.view === 'sons' && !document.body.hasAttribute('data-choose') && !isTurning()});
-characters = createCharacters($('guitarist'), $('sidekick'), () => {
+function inputLevel() {
   if (!live) return 0;
   live.meter.getFloatTimeDomainData(heard);
   return Math.sqrt(heard.reduce((sum, v) => sum + v * v, 0) / heard.length);
-}, frame => sketch.draw(frame));
+}
+characters = createCharacters($('guitarist'), inputLevel, frame => sketch.draw(frame));
+let sensitivity = 0.018;
 // Never below the measured pickup noise, so that it does not set the drawing off.
 function setSensitivity() {
   const floor = local.get('noise');
-  characters.threshold = Math.max(Number($('threshold').value), floor === null ? 0 : 3 * 10 ** (Number(floor) / 20));
+  sensitivity = Math.max(Number($('threshold').value), floor === null ? 0 : 3 * 10 ** (Number(floor) / 20));
+  characters.threshold = sensitivity;
 }
 $('threshold').value = local.get('anim') ?? 0.018;
 $('threshold').oninput = () => { local.set('anim', $('threshold').value); setSensitivity(); };
@@ -512,9 +593,15 @@ setSensitivity();
 const opened = PAGES.find(p => p.id === local.get('page'));
 if (opened) current = structuredClone(complete(builtin(opened.sound)));
 renderSounds(); renderTracks(); listSongs();
+const tuner = createTuner({guitar: () => live, quiet, rate: () => ctx.sampleRate});
 // « Les sons » in the menu leads to the front page.
-addEventListener('sg:home', () => document.body.hasAttribute('data-choose') || turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
-renderChooser($('choose'), PAGES, p => choose(allPresets().find(x => x.id === lastSound[p.id]) ?? builtin(p.sound)));
+addEventListener('sg:home', () => document.body.hasAttribute('data-choose') ? popbook.close() : turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
+const lastOf = page => allPresets().find(x => x.id === lastSound[page.id]) ?? builtin(page.sound);
+renderChooser($('choose'), PAGES, p => choose(lastOf(p)));
+const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () => current, last: p => complete(lastOf(p)),
+  sounds: page => allPresets().filter(p => pageOf(p) === page).map(complete),
+  select: preset => { current = structuredClone(complete(preset)); renderSounds(); applyPreset(); },
+  full: choose, level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click()});
 Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); });
 // Used by test/levels.py to render sounds offline.
 window.studio = {createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};

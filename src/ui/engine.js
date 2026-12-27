@@ -3,6 +3,22 @@ import {NamEngine, IrNode} from 'neural-amp-modeler-wasm';
 import wasm from '../../assets/nam-engine.wasm';
 import namWorklet from 'text:../../assets/nam-worklet.js';
 import dynamicsWorklet from 'worklet:../core/dynamics-worklet.js';
+import stompWorklet from 'worklet:../core/stomp-worklet.js';
+import {capture} from '../core/stompboxes.js';
+import jcm900 from '../../assets/models/jcm900.nam';
+import ac15 from '../../assets/models/ac15.nam';
+import peavey5150 from '../../assets/models/peavey5150.nam';
+import jsx from '../../assets/models/jsx.nam';
+import shirley from '../../assets/models/shirley.nam';
+import ts9a from '../../assets/models/ts9a.nam';
+import ts9b from '../../assets/models/ts9b.nam';
+import od808 from '../../assets/models/od808.nam';
+import sd1 from '../../assets/models/sd1.nam';
+import ds1a from '../../assets/models/ds1a.nam';
+import ds1b from '../../assets/models/ds1b.nam';
+import klona from '../../assets/models/klona.nam';
+import klonb from '../../assets/models/klonb.nam';
+import hm2 from '../../assets/models/hm2.nam';
 import jcm from '../../assets/models/jcm.nam';
 import deluxe from '../../assets/models/deluxe-a2.nam';
 import ac10 from '../../assets/models/ac10.nam';
@@ -25,7 +41,8 @@ import plate from '../../assets/irs/plate.wav';
 import spring from '../../assets/irs/spring.wav';
 import {wahHz} from '../core/presets.js';
 
-const MODELS = {jcm, 'deluxe-a2': deluxe, ac10, dumble, jc, '5153': evh, jcm2000, jvm, twin, mesa4, engl, orange, laney, mig50};
+const MODELS = {jcm, 'deluxe-a2': deluxe, ac10, dumble, jc, '5153': evh, jcm2000, jvm, twin, mesa4, engl, orange, laney, mig50, jcm900, ac15, peavey5150, jsx, shirley};
+const BOXES = {ts9a, ts9b, od808, sd1, ds1a, ds1b, klona, klonb, hm2};
 export const CABS = {celestion: ['Celestion', celestion], eminence: ['Eminence', eminence], mesa: ['Mesa', mesa]};
 const REVERBS = {spring, plate};
 
@@ -44,6 +61,12 @@ async function attachNam(ctx) {
 }
 
 function curve(type, amount) {
+  // RAT: an op-amp pushed into hard clipping. Fuzz Face: two germanium stages, lopsided.
+  if (type === 'rat') return Float32Array.from({length: 4096}, (_, i) => Math.max(-0.45, Math.min(0.45, (i / 4095 * 2 - 1) * (4 + amount * amount * 300))));
+  if (type === 'face') return Float32Array.from({length: 4096}, (_, i) => {
+    const x = (i / 4095 * 2 - 1) * (3 + amount * 60);
+    return x >= 0 ? 0.5 * Math.tanh(x) : 0.3 * Math.tanh(x * 0.6);
+  });
   // The sustaining, symmetrical clipping of a Big Muff style fuzz.
   if (type === 'muff') return Float32Array.from({length: 2048}, (_, i) => Math.tanh((2 + amount * 80) * (i / 2047 * 2 - 1)) * 0.5);
   const c = new Float32Array(2048), k = 1 + amount * (type === 'overdrive' ? 12 : type === 'distortion' ? 40 : 90);
@@ -88,6 +111,7 @@ function trimStart(ctx, ir) {
 
 export async function createEngine(ctx, getFile = async () => null) {
   await ctx.audioWorklet.addModule(moduleUrl(dynamicsWorklet));
+  await ctx.audioWorklet.addModule(moduleUrl(stompWorklet));
   const nam = await attachNam(ctx);
   const gain = (v = 1) => new GainNode(ctx, {gain: v});
   const filter = (type, frequency, o = {}) => new BiquadFilterNode(ctx, {type, frequency, ...o});
@@ -103,6 +127,27 @@ export async function createEngine(ctx, getFile = async () => null) {
   const fuzzIn = gain(), fuzz = new WaveShaperNode(ctx, {oversample: '2x'}), fuzzTone = filter('lowpass', 18000), fuzzOut = gain();
   const hiCut = filter('lowpass', 20000), loCut = filter('highpass', 20);
   const wahBand = filter('bandpass', 938, {Q: 2.5}), wahWet = gain(0), wahDry = gain();
+
+  const stomps = new AudioWorkletNode(ctx, 'stomps', {channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1]});
+  const faceIn = gain(), face = new WaveShaperNode(ctx, {oversample: '2x'}), faceTone = filter('lowpass', 20000), faceOut = gain();
+  const ratTight = filter('highpass', 10), rat = new WaveShaperNode(ctx, {oversample: '4x'}), ratTone = filter('lowpass', 20000), ratOut = gain();
+  // One captured pedal at a time, in front of the amp; `boxDry` carries the sound when none is on.
+  const box = await nam.createNode(), boxDry = gain(), boxIn = gain(0), boxTone = filter('highshelf', 2200), boxOut = gain(0);
+
+  // Uni-Vibe: four staggered all-pass stages swept by a lopsided oscillator, half dry, half wet.
+  const vibeIn = gain(), vibeOut = gain(), vibeDry = gain(), vibeWet = gain(0), vibeDepth = gain(0);
+  const vibeLfo = new OscillatorNode(ctx, {frequency: 1.8});
+  vibeLfo.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.35, 0.1])));
+  const vibeStages = [120, 450, 1100, 3200].map(f => filter('allpass', f, {Q: 0.5}));
+  vibeLfo.connect(vibeDepth); vibeStages.forEach(s => vibeDepth.connect(s.detune)); vibeLfo.start();
+  chain(vibeIn, vibeDry, vibeOut); chain(vibeIn, ...vibeStages, vibeWet, vibeOut);
+
+  // Tape echo: each repeat loses highs and lows, saturates a little, and the tape wavers.
+  const tapeIn = gain(), tapeOut = gain(), tape = new DelayNode(ctx, {maxDelayTime: 1.2}), tapeHigh = filter('lowpass', 2600), tapeLow = filter('highpass', 160);
+  const tapeSat = new WaveShaperNode(ctx), tapeBack = gain(0), tapeMix = gain(0), wow = new OscillatorNode(ctx, {frequency: 0.7}), wowDepth = gain(0.0012);
+  tapeSat.curve = Float32Array.from({length: 1024}, (_, i) => Math.tanh(i / 1023 * 2 - 1));
+  wow.connect(wowDepth).connect(tape.delayTime); wow.start();
+  tapeIn.connect(tapeOut); chain(tapeIn, tape, tapeLow, tapeHigh, tapeSat, tapeBack, tape); chain(tapeSat, tapeMix, tapeOut);
 
   const amp = await nam.createNode();
   const cab = new IrNode(ctx);
@@ -137,13 +182,16 @@ export async function createEngine(ctx, getFile = async () => null) {
     return a < 0.8 ? x : Math.sign(x) * (0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19));
   });
 
-  chain(input, dynamics, compOut, wahDry, fuzzIn);
+  chain(input, dynamics, stomps, compOut, wahDry, fuzzIn);
   chain(compOut, wahBand, wahWet, fuzzIn);
-  chain(fuzzIn, fuzz, fuzzTone, fuzzOut, driveIn);
-  chain(driveIn, tight, shaper, smooth, driveOut, amp, cab.input);
-  chain(cab.output, loCut, hiCut, low, mid, high, modIn);
+  chain(fuzzIn, fuzz, fuzzTone, fuzzOut, faceIn, face, faceTone, faceOut, ratTight, rat, ratTone, ratOut, driveIn);
+  chain(driveIn, tight, shaper, smooth, driveOut, boxDry, amp, cab.input);
+  chain(driveOut, boxIn, box, boxTone, boxOut, amp);
+  chain(cab.output, loCut, hiCut, low, mid, high, vibeIn);
+  chain(vibeOut, modIn);
   chain(modOut, delayIn);
-  chain(delayOut, reverb.input);
+  chain(delayOut, tapeIn);
+  chain(tapeOut, reverb.input);
   chain(reverb.output, volume, limiter);
 
   const decoded = new Map();
@@ -152,7 +200,7 @@ export async function createEngine(ctx, getFile = async () => null) {
     return decoded.get(key);
   }
 
-  let loadedAmp = null, loadedCab = null, loadedReverb = null, queue = Promise.resolve();
+  let loadedBox = null, loadedAmp = null, loadedCab = null, loadedReverb = null, queue = Promise.resolve();
   async function swap(p, warnings) {
     if (p.amp !== loadedAmp) {
       const json = MODELS[p.amp] ?? (p.amp === 'none' ? null : await getFile(p.amp));
@@ -161,6 +209,14 @@ export async function createEngine(ctx, getFile = async () => null) {
         else { await amp.unloadModel(); if (p.amp !== 'none') warnings.push('Ampli introuvable : son sans ampli.'); }
         loadedAmp = p.amp;
       } catch (e) { loadedAmp = null; await amp.unloadModel(); warnings.push('Fichier d’ampli illisible : ' + e.message); }
+    }
+    const wanted = boxFile(p);
+    if (wanted !== loadedBox) {
+      try {
+        if (wanted) await box.loadModel(BOXES[wanted]);
+        else await box.unloadModel();
+        loadedBox = wanted;
+      } catch (e) { loadedBox = null; await box.unloadModel(); warnings.push('Pédale illisible : ' + e.message); }
     }
     if (p.cab !== loadedCab) {
       try {
@@ -178,6 +234,7 @@ export async function createEngine(ctx, getFile = async () => null) {
     }
   }
 
+  const boxFile = p => capture(p.stomp.active)?.positions[p.stomp[p.stomp.active].pos]?.[0] ?? null;
   let noise = {hum: true, floorDb: null}, last = null;
   function set(p) {
     last = p;
@@ -195,6 +252,30 @@ export async function createEngine(ctx, getFile = async () => null) {
     fuzz.curve = f.on ? curve('muff', f.amount) : null;
     at(fuzzTone.frequency, f.on ? 1500 * 5 ** f.tone : 18000);
     at(fuzzOut.gain, f.on ? gainOf(f.level) : 1);
+    at(stomps.parameters.get('wah'), p.auto.on ? 1 : 0);
+    at(stomps.parameters.get('sense'), p.auto.sense);
+    at(stomps.parameters.get('peak'), p.auto.peak);
+    at(stomps.parameters.get('octave'), p.octave.on ? p.octave.mix : 0);
+    face.curve = p.face.on ? curve('face', p.face.amount) : null;
+    at(faceTone.frequency, p.face.on ? 5200 : 20000);
+    at(faceOut.gain, p.face.on ? gainOf(p.face.level - 2) : 1);
+    rat.curve = p.rat.on ? curve('rat', p.rat.amount) : null;
+    at(ratTight.frequency, p.rat.on ? 90 : 10);
+    at(ratTone.frequency, p.rat.on ? 900 * 9 ** p.rat.tone : 20000);
+    at(ratOut.gain, p.rat.on ? gainOf(p.rat.level - 4) : 1);
+    // The capture is heard only once its file is the one loaded.
+    const file = boxFile(p), heard = file !== null && file === loadedBox, dial = heard ? p.stomp[p.stomp.active] : null;
+    at(boxDry.gain, heard ? 0 : 1);
+    at(boxIn.gain, heard ? gainOf(dial.input) : 0);
+    at(boxTone.gain, heard ? (dial.tone - 0.5) * 16 : 0);
+    at(boxOut.gain, heard ? gainOf(dial.level + capture(p.stomp.active).positions[dial.pos][2]) : 0);
+    at(vibeLfo.frequency, p.vibe.rate);
+    at(vibeDepth.gain, p.vibe.on ? 1800 * p.vibe.depth : 0);
+    at(vibeDry.gain, p.vibe.on ? 0.6 : 1);
+    at(vibeWet.gain, p.vibe.on ? 0.6 : 0);
+    at(tape.delayTime, p.tape.time / 1000);
+    at(tapeBack.gain, p.tape.on ? p.tape.feedback : 0);
+    at(tapeMix.gain, p.tape.on ? p.tape.mix : 0);
     at(loCut.frequency, p.loCut);
     at(hiCut.frequency, Math.min(p.hiCut, ctx.sampleRate / 2));
     const d = p.drive, on = d.type !== 'off';

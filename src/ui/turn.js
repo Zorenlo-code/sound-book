@@ -38,7 +38,7 @@ export async function turnPage(swap) {
   swap();
   leaving.forEach(a => a.cancel());
   sheet.animate([{opacity: 1}, {opacity: 0}], {duration: 450, fill: 'forwards'}).finished.then(() => sheet.remove(), () => sheet.remove());
-  for (const drawing of document.querySelectorAll('#guitarist, #sidekick')) tag(drawing.animate([{opacity: 0}, {opacity: 1}], {duration: 500, fill: 'backwards'}));
+  for (const drawing of document.querySelectorAll('#guitarist')) tag(drawing.animate([{opacity: 0}, {opacity: 1}], {duration: 500, fill: 'backwards'}));
 
   const arriving = pieces().flatMap((piece, i) => {
     const side = i % 2 ? 1 : -1, delay = 120 + i * 75;

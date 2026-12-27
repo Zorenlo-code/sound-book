@@ -85,7 +85,7 @@ export function renderModules(root, {modules, preset, original, notes = {}, extr
     const head = el('div', {className: 'module-head'}, el('h2', {textContent: m.title}));
     if (m.card) return pedal(m, on, {preset, original, extra: extras[m.id], onChange, onToggle});
     // An effect that can be cut is a cardboard pedal; what is always on (the amp) stays a sheet of paper.
-    const [card, colour] = m.toggle ? CARDS[m.id] : [];
+    const [card, colour] = m.toggle ? CARDS[m.id] ?? [m.stageCard, m.colour] : [];
     const shown = card ? {...m, colour: m.id === 'compressor' && modules.some(x => x.id === 'wah') ? 'yellow' : colour} : m;
     const note = extras[m.id] ?? el('p', {className: 'note', textContent: notes[m.id] ?? m.note});
     const knobs = el('div', {className: 'knobs'}, ...m.knobs.map(k => knob(shown, k, preset, original, on, onChange)));

@@ -13,8 +13,8 @@ def edge_depth(lum, band, limit):
 
 WIDE, TALL = (68, 68, 62, 62), (62, 62, 68, 68)  # how far in to look for the tear: top, bottom, left, right
 PAGES = [('page-home', WIDE), ('page-home-tall', TALL)] + [
-    (f'page-{n}', WIDE) for n in ('angus brick clapton cobain door edge god greenday hendrix kravitz '
-                                  'money offspring satriani srv vanhalen').split()]
+    (f'page-{n}', WIDE) for n in ('angus brick clapton cobain door edge god greenday hendrix henson kravitz may nuno '
+                                  'money offspring santana satriani srv vanhalen').split()]
 for src, bands in PAGES:
     out = src + '-frame'
     img = cv2.imread(f'assets/carnet/{src}.webp')

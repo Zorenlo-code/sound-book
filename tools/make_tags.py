@@ -7,7 +7,8 @@ COLOURS = {  # soft enough for dark writing
     'money': (233, 196, 108), 'gilmour': (160, 190, 206), 'vai': (186, 168, 205), 'slash': (218, 146, 128),
     'greenday': (172, 204, 132), 'cobain': (196, 188, 160), 'angus': (232, 160, 150), 'srv': (222, 176, 122),
     'edge': (146, 194, 186), 'satriani': (178, 188, 224), 'vanhalen': (240, 172, 112), 'hendrix': (214, 160, 190),
-    'clapton': (202, 176, 138), 'offspring': (238, 208, 130), 'kravitz': (190, 204, 180)}
+    'clapton': (202, 176, 138), 'offspring': (238, 208, 130), 'kravitz': (190, 204, 180),
+    'henson': (214, 212, 138), 'santana': (226, 150, 96), 'may': (206, 150, 164), 'nuno': (150, 190, 160)}
 
 def smooth(rng, n, step):
     knots = rng.uniform(-1, 1, n // step + 3)

@@ -5,7 +5,7 @@ class Looper extends AudioWorkletProcessor {
   constructor() {
     super();
     this.core = new LooperCore(sampleRate);
-    this.cal = null; this.blocks = 0;
+    this.cal = null; this.since = 0;
     this.port.onmessage = ({data: {cmd, args = []}}) => {
       if (cmd === 'calibrate') {
         if (this.core.tracks.some(t => t.data)) return this.port.postMessage({type: 'calibrated', samples: null, reason: 'tracks'});
@@ -59,7 +59,9 @@ class Looper extends AudioWorkletProcessor {
     for (let c = 1; c < output.length; c++) output[c].set(output[0]);
     const events = this.core.events.splice(0);
     for (const e of events) this.sendTake(e.index);
-    if (events.length || ++this.blocks % 16 === 0) this.status();
+    // Tell the page about every 2048 samples, whatever the size of the packets.
+    this.since += output[0].length;
+    if (events.length || this.since >= 2048) { this.since = 0; this.status(); }
     return true;
   }
 }

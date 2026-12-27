@@ -33,7 +33,7 @@ const ranges = (() => {
 
 const choices = {'drive.type': ['off', 'overdrive', 'distortion', 'fuzz'], 'mod.type': ['off', 'chorus', 'phaser', 'flanger', 'tremolo'],
   'reverb.type': ['room', 'hall', 'spring', 'plate']};
-const META = ['id', 'name', 'song', 'pickup', 'page', 'hint'];
+const META = ['id', 'name', 'song', 'pickup', 'page', 'hint', 'own'];
 
 function difference(value, ref) {
   const out = {};
@@ -50,12 +50,12 @@ const settings = preset => {
   for (const k of META) delete out[k];
   return out;
 };
-export const sameSound = (a, b) => a.page === b.page && JSON.stringify(settings(a)) === JSON.stringify(settings(b));
+export const sameSound = (a, b) => a.page === b.page && !!a.own === !!b.own && JSON.stringify(settings(a)) === JSON.stringify(settings(b));
 
 const toCode = text => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const fromCode = code => new TextDecoder().decode(Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 
-export const encodeSound = preset => toCode(JSON.stringify({v: 1, n: preset.name, p: preset.page, m: preset.pickup || undefined, h: preset.hint || undefined, s: settings(preset)}));
+export const encodeSound = preset => toCode(JSON.stringify({v: 1, n: preset.name, p: preset.page, m: preset.pickup || undefined, h: preset.hint || undefined, o: preset.own ? 1 : undefined, s: settings(preset)}));
 export const shareLink = preset => HOME + '#son=' + encodeSound(preset);
 
 function rebuild(template, given, path, cabs) {
@@ -90,6 +90,7 @@ export function decodeSound(text, {cabs}) {
   if (Number.isFinite(given.mod?.mix)) preset.mod.mix = Math.min(1, Math.max(0, given.mod.mix));
   Object.assign(preset, {id: '', name: words(data.n, 60).trim() || 'Son reçu', song: 'son partagé', pickup: words(data.m, 20), hint: words(data.h, 120),
     page: PAGES.some(p => p.id === data.p) ? data.p : 'money'});
+  if (data.o === 1) preset.own = true;
   const missing = [];
   if (given.amp !== undefined && given.amp !== preset.amp) missing.push('ampli');
   if (given.cab !== undefined && given.cab !== preset.cab) missing.push('baffle');

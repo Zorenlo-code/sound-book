@@ -3,6 +3,12 @@ export const TRACKS = 6;
 const MAX_SECONDS = 300;
 const mod = (a, n) => ((a % n) + n) % n;
 
+// How loud a track is at a point of the loop, from its fade in and fade out (in seconds).
+export function fade(t, at, length, sr) {
+  const rise = t.fadeIn ? at / (t.fadeIn * sr) : 1, fall = t.fadeOut ? (length - 1 - at) / (t.fadeOut * sr) : 1;
+  return Math.min(1, rise, fall);
+}
+
 export class LooperCore {
   constructor(sampleRate) {
     this.sr = sampleRate;
@@ -12,7 +18,7 @@ export class LooperCore {
     this.state = 'stopped';
     this.rec = null;
     this.events = [];
-    this.tracks = Array.from({length: TRACKS}, () => ({data: null, prev: undefined, gain: 1, mute: false, solo: false}));
+    this.tracks = Array.from({length: TRACKS}, () => ({data: null, prev: undefined, gain: 1, mute: false, solo: false, fadeIn: 0, fadeOut: 0}));
   }
   get beat() { return Math.round(this.sr * 60 / this.bpm); }
   get bar() { return this.beat * 4; }
@@ -26,8 +32,10 @@ export class LooperCore {
     if (drumGain !== undefined) this.drumGain = drumGain;
   }
   setDrums(buffer) { this.drums = buffer; }
-  track(i, {gain, mute, solo}) {
+  track(i, {gain, mute, solo, fadeIn, fadeOut}) {
     const t = this.tracks[i];
+    if (fadeIn !== undefined) t.fadeIn = fadeIn;
+    if (fadeOut !== undefined) t.fadeOut = fadeOut;
     if (gain !== undefined) t.gain = gain;
     if (mute !== undefined) t.mute = mute;
     if (solo !== undefined) t.solo = solo;
@@ -77,9 +85,23 @@ export class LooperCore {
     if (t.prev === null) this.clear(i);
     else { [t.data, t.prev] = [t.prev, t.data]; this.events.push({type: 'take', index: i}); }
   }
+  // Silence a zone of a track, given as parts of the loop (0 to 1). Short ramps avoid a click at the edges.
+  erase(i, from, to) {
+    const t = this.tracks[i];
+    if (this.rec || !t.data) return;
+    const n = t.data.length, a = Math.max(0, Math.round(from * n)), b = Math.min(n, Math.round(to * n));
+    if (b <= a) return;
+    const data = t.data.slice(), ramp = Math.max(1, Math.round(this.sr * 0.005));
+    for (let k = a; k < b; k++) {
+      const head = a > 0 ? 1 - (k - a) / ramp : 0, tail = b < n ? 1 - (b - 1 - k) / ramp : 0;
+      data[k] *= Math.max(0, head, tail);
+    }
+    t.prev = t.data; t.data = data;
+    this.events.push({type: 'take', index: i});
+  }
   clear(i) {
     if (this.rec?.index === i) this.#abort();
-    this.tracks[i].data = null; this.tracks[i].prev = undefined;
+    Object.assign(this.tracks[i], {data: null, prev: undefined, fadeIn: 0, fadeOut: 0});
     // Nothing left to loop: stop, rather than leave the click and drums running.
     if (!this.rec && this.tracks.every(t => !t.data)) { this.length = 0; this.state = 'stopped'; }
     this.events.push({type: 'take', index: i});
@@ -87,12 +109,12 @@ export class LooperCore {
   load(list) {
     this.stop();
     this.length = 0;
-    for (const t of this.tracks) Object.assign(t, {data: null, prev: undefined, gain: 1, mute: false, solo: false});
-    for (const {index, data, gain = 1, mute = false, solo = false} of list) {
+    for (const t of this.tracks) Object.assign(t, {data: null, prev: undefined, gain: 1, mute: false, solo: false, fadeIn: 0, fadeOut: 0});
+    for (const {index, data, gain = 1, mute = false, solo = false, fadeIn = 0, fadeOut = 0} of list) {
       this.length ||= data.length;
       const fitted = new Float32Array(this.length);
       fitted.set(data.subarray(0, this.length));
-      Object.assign(this.tracks[index], {data: fitted, gain, mute, solo});
+      Object.assign(this.tracks[index], {data: fitted, gain, mute, solo, fadeIn, fadeOut});
     }
   }
 
@@ -137,10 +159,12 @@ export class LooperCore {
     let y = 0;
     if (this.drums) y += this.drums[mod(this.pos, this.drums.length)] * this.drumGain;
     if (this.click) {
-      const k = mod(this.pos, this.beat), dur = this.sr * 0.03;
-      if (k < dur) {
-        const hz = mod(this.pos, this.bar) < this.beat ? 0.22 : 0.15;
-        y += 0.3 * (1 - k / dur) * Math.cos(2 * Math.PI * hz * k);
+      // A knock on wood, as from a mechanical metronome: two low partials that die away at once.
+      const k = mod(this.pos, this.beat);
+      if (k < this.sr * 0.06) {
+        const first = mod(this.pos, this.bar) < this.beat, s = k / this.sr, hz = first ? 1050 : 820;
+        const env = Math.min(1, s / 0.0015) * Math.exp(-s / 0.011);
+        y += (first ? 0.36 : 0.26) * env * (Math.sin(2 * Math.PI * hz * s) + 0.35 * Math.sin(2 * Math.PI * hz * 1.58 * s));
       }
     }
     return y;
@@ -156,7 +180,7 @@ export class LooperCore {
         if (this.length && this.pos >= 0) {
           const at = this.pos % this.length;
           for (const t of this.tracks)
-            if (t.data && !t.mute && (!anySolo || t.solo)) y += t.data[at] * t.gain;
+            if (t.data && !t.mute && (!anySolo || t.solo)) y += t.data[at] * t.gain * fade(t, at, this.length, this.sr);
         }
         if (this.rec) this.#write(input ? input[n] : 0);
         this.pos++;

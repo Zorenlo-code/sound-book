@@ -17,9 +17,11 @@ class Recorder extends AudioWorkletProcessor {
   }
   process([a, b]) {
     if (!this.on) return true;
+    const frames = a[0]?.length || b[0]?.length || 128;
+    if (this.fill + frames > 4096) this.send();
     if (a[0]) this.a.set(a[0], this.fill);
     if (b[0]) this.b.set(b[0], this.fill);
-    this.fill += 128;
+    this.fill += frames;
     if (this.fill >= 4096) this.send();
     return true;
   }

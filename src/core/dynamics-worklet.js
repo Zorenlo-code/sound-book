@@ -17,6 +17,8 @@ class Dynamics extends AudioWorkletProcessor {
     const y = output[0];
     if (!input[0]) return true;
     let x = input[0];
+    // The browser may hand over fewer than 128 samples at a time.
+    if (this.clean.length !== x.length) this.clean = new Float32Array(x.length);
     // The filter always runs, so switching it on is click-free.
     this.dehum.process(x, this.clean);
     if (p.hum[0] > 0.5) x = this.clean;

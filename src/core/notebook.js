@@ -124,4 +124,8 @@ PAGES.push(
   hero('clapton', 'Eric Clapton', 'Sunshine of Your Love', 'ec-woman', ['gate', 'amp'], ['reverb']),
   hero('offspring', 'Noodles', 'Come Out and Play', 'off-play', ['gate', 'amp'], ['b-ts9', 'reverb']),
   hero('kravitz', 'Lenny Kravitz', 'Are You Gonna Go My Way', 'lk-way', ['gate', 'amp'], ['reverb']),
+  hero('henson', 'Tim Henson', 'Impassion', 'th-theme', ['gate', 'amp'], ['b-ts9', 'delay', 'reverb']),
+  hero('santana', 'Carlos Santana', 'Black Magic Woman', 'san-magic', ['gate', 'amp'], ['b-ts9', 'delay', 'reverb']),
+  hero('may', 'Brian May', 'Bohemian Rhapsody', 'bm-rhapsody', ['gate', 'amp'], ['b-ts9', 'delay', 'reverb']),
+  hero('nuno', 'Nuno Bettencourt', 'Get the Funk Out', 'nb-funk', ['gate', 'amp'], ['b-ts9', 'modulation', 'reverb']),
 );

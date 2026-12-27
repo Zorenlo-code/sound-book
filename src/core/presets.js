@@ -60,6 +60,10 @@ function gilmour() {
   ];
 }
 
+// One's own sound, from nothing: a clean amp and every pedal off. `page` only says which paper is behind it.
+export const blank = page => complete({id: 'mine', name: 'Mon son', song: 'votre son', pickup: '', own: true, page,
+  amp: 'twin', cab: 'eminence', reverb: {type: 'room', mix: 0.15, on: false, decay: 1}, trim: 3.5});
+
 // Saved presets may be older or partial: fill the gaps.
 export function complete(preset) {
   const base = P(preset.id, preset.name, preset.song || '', preset.pickup || '', {});

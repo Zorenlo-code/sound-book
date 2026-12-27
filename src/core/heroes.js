@@ -12,7 +12,7 @@ const half = 'accordage un demi-ton plus bas (Mi♭)';
 
 // Levels matched to the other sounds, measured by test/levels.py.
 const TRIMS = {'cob-verse': 6.3, 'cob-chorus': -12, 'cob-come': 6.6, 'angus-bib': 0.5, 'angus-highway': 1, 'srv-flood': 2.7, 'edge-streets': 2.6,
-  'satch-surf': 1.7, 'satch-clean': 12.5, 'evh-eruption': 3.3, 'evh-love': 3.3, 'jimi-machine': 1.4, 'gd-basket': 0.3, 'gd-idiot': 2.4, 'gd-boulevard': 4.5, 'ec-woman': -4, 'ec-beano': -2.2, 'ec-layla': -1, 'off-play': 0.9, 'off-esteem': 0.8, 'off-far': 1.8, 'lk-way': -1.3, 'lk-fly': 0.5, 'lk-american': -2.6};
+  'nb-funk': 0.6, 'nb-dance': -2.8, 'nb-words': 4.5, 'th-riff': 4.6, 'bm-rhapsody': 4.7, 'bm-tie': 3.9, 'bm-brighton': 2.5, 'san-magic': -3.2, 'san-europa': 1.8, 'san-smooth': 2.5, 'satch-surf': 1.7, 'satch-clean': 12.5, 'evh-eruption': 3.3, 'evh-love': 3.3, 'jimi-machine': 1.4, 'gd-basket': 0.3, 'gd-idiot': 2.4, 'gd-boulevard': 4.5, 'ec-woman': -4, 'ec-beano': -2.2, 'ec-layla': -1, 'off-play': 0.9, 'off-esteem': 0.8, 'off-far': 1.8, 'lk-way': -1.3, 'lk-fly': 0.5, 'lk-american': -2.6};
 // Billie Joe Armstrong: modified Marshall 1959 heads and no dirt pedal for the rhythm parts (Premier Guitar rig rundown).
 
 export function heroes(P) {
@@ -27,6 +27,18 @@ export function heroes(P) {
   const noodles = H('offspring', 'mesa4', 'mesa');
   // Lenny Kravitz: rhythm parts are guitar straight into the amp; the Deluxe stands in for the small Gibson Skylark, the JCM800 for a Park.
   const kravitz = H('kravitz', 'deluxe-a2', 'eminence');
+  // Tim Henson, "Impassion" (Polyphia, EP Inspire, 2013): Ibanez RG, drop D, 150 BPM. The band used a POD Farm
+  // then, and no settings are published: these three are our own, built around a high-gain amp.
+  const henson = H('henson', 'jcm2000', 'mesa'), dropD = 'accordage Drop D (corde grave en Ré)';
+  // Carlos Santana: a Fender Twin turned right up on the first albums, then Mesa/Boogie (the Mark IV stands in for
+  // the Mark I). Dial positions are our own.
+  const santana = H('santana', 'mesa4', 'mesa');
+  // Brian May: Red Special into a treble booster and a Vox AC30 flat out, with little else (Guitar World, 2021).
+  // The AC15 stands in for the AC30 and a TS9 for the booster; dial positions are our own.
+  const may = H('may', 'ac15', 'celestion'), boost = level => pedals('ts9', {input: -3, level});
+  // Nuno Bettencourt, Pornograffitti (1990): an ADA MP-1 preamp into a McIntosh power amp and Marshall cabinet,
+  // half a step down. No MP-1 here: a JCM900 with a TS9 stands in; dial positions are our own.
+  const nuno = H('nuno', 'jcm900', 'celestion');
   const chorus = {type: 'chorus', rate: 1.2, depth: 0.75, mix: 0.45};
   const ds1 = (pos, level = 0) => pedals('ds1', {pos, tone: 0.4, level});
   const greenday = H('greenday', 'jcm', 'celestion'), punk = {bass: 1.2, mid: 2.4, treble: 1.2};
@@ -40,6 +52,30 @@ export function heroes(P) {
     kravitz('lk-way', 'Go My Way', 'Are You Gonna Go My Way, 1993', 'Chevalet', 'Micro chevalet, volume à fond, aucune pédale', {inputDb: 10, eq: {bass: 0, mid: 2.4, treble: 2.4}, reverb: reverb('room', 0.08, 0.8)}),
     kravitz('lk-fly', 'Fly Away', '5, 1998', 'Chevalet', 'Micro chevalet, attaque franche', {amp: 'jcm', cab: 'celestion', inputDb: 1, eq: {bass: 0, mid: 4.8, treble: 2.4}, reverb: reverb('room', 0.06, 0.8)}),
     kravitz('lk-american', 'American Woman', 'Reprise de The Guess Who, 1999', 'Manche', 'Micro manche, jeu posé', {amp: 'mig50', cab: 'celestion', inputDb: 5, eq: {bass: 2.4, mid: 2.4, treble: -1.2}, hiCut: 6000, reverb: reverb('room', 0.1, 1)}),
+    henson('th-theme', 'Impassion · thème', 'Impassion, 2013', 'Chevalet', 'Micro chevalet · ' + dropD + ' · écho calé sur 150 à la noire', {inputDb: 2, gate: -58, stomp: pedals('ts9', {input: -6, level: 3}),
+      eq: {bass: -1.2, mid: 2.4, treble: 1.2}, loCut: 90, hiCut: 8000, delay: {on: true, time: 400, feedback: 0.28, mix: 0.2}, reverb: reverb('hall', 0.12, 1.6)}),
+    henson('th-riff', 'Impassion · riffs', 'Impassion, 2013', 'Chevalet', 'Micro chevalet, étouffé de la paume · ' + dropD, {amp: 'peavey5150', inputDb: -2, gate: -55, stomp: pedals('ts9', {input: -8, level: 3}),
+      eq: {bass: 0, mid: 1.2, treble: 2.4}, loCut: 100, reverb: reverb('room', 0.05, 0.7)}),
+    henson('th-tap', 'Impassion · tapping', 'Impassion, 2013', 'Manche', 'Micro manche, tapping léger · ' + dropD, {inputDb: 0, gate: -60, compOn: true, comp: 0.45,
+      eq: {bass: -1.2, mid: 1.2, treble: 2.4}, loCut: 100, delay: {on: true, time: 300, feedback: 0.3, mix: 0.22}, reverb: reverb('hall', 0.18, 2)}),
+    santana('san-magic', 'Black Magic Woman', 'Abraxas, 1970', 'Manche', 'Micro manche, tonalité de la guitare à 7, notes tenues', {amp: 'twin', cab: 'eminence', inputDb: 6, stomp: pedals('ts9', {input: -2, level: 3}),
+      eq: {bass: 0, mid: 3.6, treble: 0}, hiCut: 6500, reverb: reverb('spring', 0.2, 1.8)}),
+    santana('san-europa', 'Europa', 'Amigos, 1976', 'Manche', 'Micro manche, volume à fond, vibrato lent', {inputDb: 6, compOn: true, comp: 0.3, eq: {bass: 0, mid: 3.6, treble: -1.2}, hiCut: 6000,
+      delay: {on: true, time: 420, feedback: 0.25, mix: 0.15}, reverb: reverb('hall', 0.16, 2.2)}),
+    santana('san-smooth', 'Smooth', 'Supernatural, 1999', 'Chevalet', 'Micro chevalet, tonalité de la guitare à 8', {inputDb: 3, stomp: pedals('ts9', {input: -6, level: 3}), eq: {bass: -1.2, mid: 2.4, treble: 1.2}, hiCut: 7500,
+      delay: {on: true, time: 380, feedback: 0.22, mix: 0.14}, reverb: reverb('room', 0.1, 1)}),
+    may('bm-rhapsody', 'Bohemian Rhapsody', 'A Night at the Opera, 1975', 'Manche', 'Micro manche ou position manche + milieu, notes chantées', {inputDb: 7, stomp: boost(4),
+      eq: {bass: -2.4, mid: 3.6, treble: 1.2}, loCut: 130, hiCut: 7000, reverb: reverb('room', 0.12, 1.2)}),
+    may('bm-tie', 'Tie Your Mother Down', 'A Day at the Races, 1976', 'Chevalet', 'Micro chevalet, attaque franche', {inputDb: 9, stomp: boost(5),
+      eq: {bass: -1.2, mid: 2.4, treble: 2.4}, loCut: 110, reverb: reverb('room', 0.07, 0.8)}),
+    may('bm-brighton', 'Brighton Rock', 'Sheer Heart Attack, 1974', 'Intermédiaire', 'Jouez une phrase : elle revient 800 ms puis 1,6 s plus tard et fait les harmonies', {inputDb: 6, stomp: boost(3),
+      eq: {bass: -1.2, mid: 2.4, treble: 1.2}, loCut: 120, delay: {on: true, time: 800, feedback: 0.45, mix: 0.6}, reverb: reverb('room', 0.08, 1)}),
+    nuno('nb-funk', 'Get the Funk Out', 'Pornograffitti, 1990', 'Chevalet', 'Micro chevalet, attaque sèche · ' + half + ' · activez le phaser pour l’intro', {inputDb: 0, gate: -58, stomp: pedals('ts9', {input: -6, level: 3}),
+      eq: {bass: 0, mid: -1.2, treble: 1.2}, loCut: 90, hiCut: 8000, reverb: reverb('room', 0.05, 0.7)}),
+    nuno('nb-dance', 'Decadence Dance', 'Pornograffitti, 1990', 'Chevalet', 'Micro chevalet, étouffé de la paume · ' + half, {inputDb: 2, gate: -55, stomp: pedals('ts9', {input: -3, level: 3}),
+      eq: {bass: 0, mid: 0, treble: 2.4}, loCut: 90, reverb: reverb('room', 0.07, 0.8)}),
+    nuno('nb-words', 'More Than Words', 'Pornograffitti, 1990', 'Manche', 'Version électrique claire (l’original est acoustique) · ' + half, {amp: 'twin', cab: 'eminence', inputDb: -4, compOn: true, comp: 0.55,
+      eq: {bass: -1.2, mid: -1.2, treble: 3.6}, loCut: 100, reverb: reverb('room', 0.16, 1.4)}),
     greenday('gd-basket', 'Basket Case', 'Dookie, 1994', 'Chevalet', 'Micro chevalet · ' + half, {inputDb: 3, eq: punk, reverb: reverb('room', 0.06, 0.8)}),
     greenday('gd-idiot', 'American Idiot', 'American Idiot, 2004', 'Chevalet', 'Micro chevalet, étouffé de la paume', {amp: 'jcm900', eq: {bass: 0, mid: 1.2, treble: 1.2}, reverb: reverb('room', 0.06, 0.8)}),
     greenday('gd-boulevard', 'Boulevard', 'Boulevard of Broken Dreams', 'Chevalet', 'Capo case 1, trémolo calé sur 83 à la noire ; coupez la modulation au refrain', {inputDb: 4, eq: punk,

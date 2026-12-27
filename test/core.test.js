@@ -179,3 +179,64 @@ test('erasing the track being recorded cancels the take', () => {
   c.clear(0);
   assert.equal(c.rec, null); assert.equal(c.tracks[0].data, null); assert.equal(c.state, 'stopped');
 });
+
+const loaded = (opts) => { const c = make(opts); const data = new Float32Array(SR).fill(0.5); c.load([{index: 0, data}]); return c; };
+const played = c => { const out = new Float32Array(SR); c.play(); c.process(null, out); return out; };
+
+test('erasing a zone of a track silences it, keeps the rest, and can be undone', () => {
+  const c = loaded();
+  c.erase(0, 0.25, 0.5);
+  const d = c.tracks[0].data;
+  assert.equal(d[SR * 0.375], 0);
+  assert.equal(d[SR * 0.2], 0.5);
+  assert.equal(d[SR * 0.75], 0.5);
+  assert.ok(d[SR * 0.25] > 0.4, 'the edge is a short ramp, not a step');
+  assert.equal(d[SR * 0.25 + 4], 0);
+  assert.deepEqual(c.events.at(-1), {type: 'take', index: 0});
+  c.undo(0);
+  assert.equal(c.tracks[0].data[SR * 0.375], 0.5);
+});
+
+test('erasing from the very start leaves nothing at the start', () => {
+  const c = loaded();
+  c.erase(0, 0, 0.5);
+  assert.equal(c.tracks[0].data[0], 0);
+});
+
+test('fades lower the start and the end of a track without changing what was recorded', () => {
+  const c = loaded();
+  c.track(0, {fadeIn: 0.2, fadeOut: 0.4});
+  const out = played(c);
+  assert.equal(out[0], 0);
+  assert.ok(Math.abs(out[SR * 0.1] - 0.25) < 0.01);
+  assert.ok(Math.abs(out[SR * 0.4] - 0.5) < 0.001);
+  assert.ok(Math.abs(out[SR * 0.8] - 0.25) < 0.01);
+  assert.ok(out[SR - 1] < 0.001);
+  assert.equal(c.tracks[0].data[0], 0.5);
+});
+
+test('a song keeps its fades, and clearing a track forgets them', () => {
+  const c = make();
+  c.load([{index: 0, data: new Float32Array(SR).fill(0.5), fadeIn: 1, fadeOut: 2}]);
+  assert.equal(c.tracks[0].fadeIn, 1);
+  assert.equal(c.tracks[0].fadeOut, 2);
+  c.clear(0);
+  assert.equal(c.tracks[0].fadeIn, 0);
+  assert.equal(c.tracks[0].fadeOut, 0);
+});
+
+test('the metronome is a soft knock: low pitched, short, stronger on the first beat', () => {
+  const c = new LooperCore(48000);
+  c.config({bpm: 120, bars: 1, click: true});
+  const out = new Float32Array(48000);
+  c.play(); c.process(null, out);
+  const tick = from => out.slice(from, from + 4800);
+  for (const t of [tick(0), tick(24000)]) {
+    let crossings = 0;
+    for (let k = 1; k < 960; k++) if ((t[k] > 0) !== (t[k - 1] > 0)) crossings++;
+    assert.ok(crossings / 2 / 0.02 < 2000, 'under 2 kHz');
+    assert.ok(Math.abs(t[0]) < 0.05, 'no hard attack');
+    assert.ok(Math.max(...t.slice(3000).map(Math.abs)) < 0.01, 'dies away quickly');
+  }
+  assert.ok(Math.max(...tick(0)) > Math.max(...tick(24000)));
+});

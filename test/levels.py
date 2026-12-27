@@ -27,6 +27,6 @@ async def main(variants):
         di = base64.b64encode(pathlib.Path('/tmp/di.wav').read_bytes()).decode()
         for row in await page.evaluate(JS, [di, variants]): print(row)
         await b.close()
-ids = ['money', 'wall', 'love', 'door-solo', 'cob-verse', 'cob-chorus', 'cob-come', 'angus-bib', 'angus-highway', 'srv-pride', 'srv-flood', 'edge-streets', 'satch-surf', 'satch-clean', 'evh-eruption', 'evh-love', 'jimi-haze', 'jimi-machine', 'gd-basket', 'gd-idiot', 'gd-boulevard', 'ec-woman', 'ec-beano', 'ec-layla', 'off-play', 'off-esteem', 'off-far', 'lk-way', 'lk-fly', 'lk-american']
+ids = ['money', 'wall', 'love', 'door-solo', 'cob-verse', 'cob-chorus', 'cob-come', 'angus-bib', 'angus-highway', 'srv-pride', 'srv-flood', 'edge-streets', 'satch-surf', 'satch-clean', 'evh-eruption', 'evh-love', 'jimi-haze', 'jimi-machine', 'gd-basket', 'gd-idiot', 'gd-boulevard', 'ec-woman', 'ec-beano', 'ec-layla', 'off-play', 'off-esteem', 'off-far', 'lk-way', 'lk-fly', 'lk-american', 'th-theme', 'th-riff', 'th-tap', 'san-magic', 'san-europa', 'san-smooth', 'bm-rhapsody', 'bm-tie', 'bm-brighton', 'nb-funk', 'nb-dance', 'nb-words']
 off = {'type':'off','rate':1,'depth':0.5}
 asyncio.run(main(json.loads(sys.argv[1]) if len(sys.argv) > 1 else [[i, i, {}] for i in ids]))

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILTINS, complete} from '../src/core/presets.js';
+import {BUILTINS, complete, blank} from '../src/core/presets.js';
 import {encodeSound, decodeSound, shareLink, sameSound} from '../src/core/share.js';
 
 const cabs = ['celestion', 'eminence', 'mesa', 'none'];
@@ -59,4 +59,18 @@ test('a personal amp or cabinet file cannot travel, and the sound says so', () =
 test('text that is not a sound is refused', () => {
   for (const bad of ['', 'bonjour', 'https://example.com', raw({v: 9}), raw([1, 2]), 'son=' + 'A'.repeat(30000)])
     assert.throws(() => decodeSound(bad, {cabs}), bad.slice(0, 20));
+});
+
+test('a sound of one’s own starts from nothing, and stays one’s own once sent', () => {
+  const b = blank('money');
+  for (const key of ['fuzz', 'wah', 'delay', 'reverb']) assert.equal(b[key].on, false, key);
+  assert.equal(b.drive.type, 'off');
+  assert.equal(b.mod.type, 'off');
+  assert.equal(b.compOn, false);
+  assert.equal(b.stomp.active, null);
+  const got = decodeSound(encodeSound({...b, name: 'À moi'}), {cabs}).preset;
+  assert.equal(got.own, true);
+  assert.ok(sameSound(got, b));
+  assert.ok(!sameSound(got, {...b, own: false}));
+  assert.equal(decodeSound(encodeSound(complete(structuredClone(BUILTINS[0]))), {cabs}).preset.own, undefined);
 });

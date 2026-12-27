@@ -1,10 +1,13 @@
 // Approximations "inspired by", tuned on the bundled captures. Levels matched by test/levels.py.
+import {extraDefaults, withExtras} from './stompboxes.js';
+import {heroes} from './heroes.js';
+
 const P = (id, name, song, pickup, o) => ({
   id, name, song, pickup, page: 'money',
   amp: 'jcm', cab: 'celestion', inputDb: 0, gate: -65, comp: 0,
   drive: {type: 'off', amount: 0.4, level: 0, tone: 0.5}, eq: {bass: 0, mid: 0, treble: 0},
   mod: {type: 'off', rate: 1, depth: 0.5}, delay: {on: false, time: 380, feedback: 0.3, mix: 0.25},
-  reverb: {type: 'spring', mix: 0.12, on: true, decay: 4}, compLevel: 0, wah: {on: false, pos: 0.5}, volume: 0, fuzz: {on: false, amount: 0.5, tone: 0.5, level: 0}, hiCut: 20000, loCut: 20, trim: 0, ...o,
+  reverb: {type: 'spring', mix: 0.12, on: true, decay: 4}, compLevel: 0, wah: {on: false, pos: 0.5}, volume: 0, fuzz: {on: false, amount: 0.5, tone: 0.5, level: 0}, hiCut: 20000, loCut: 20, trim: 0, ...extraDefaults(), ...o,
 });
 
 // A wah left still is a resonant band-pass; 0 = heel down, 1 = toe down.
@@ -20,6 +23,7 @@ export const BUILTINS = [
     reverb: {type: 'hall', mix: 0.22, on: true, decay: 2.8}, trim: 1.4,
     hint: 'Micro manche pour le thème, chevalet pour la fin'}),
   ...slash(),
+  ...heroes(P),
 ];
 
 // Slash, three scenes on one Marshall. Clock positions of the dials become the notebook's 0-10 (13 h = 6).
@@ -63,5 +67,6 @@ export function complete(preset) {
   for (const key of ['drive', 'eq', 'mod', 'delay', 'reverb', 'wah', 'fuzz']) out[key] = {...base[key], ...preset[key]};
   // Older sounds had no switch for the compressor: it was on when turned up.
   out.compOn = preset.compOn ?? out.comp > 0;
+  Object.assign(out, withExtras(preset));
   return out;
 }

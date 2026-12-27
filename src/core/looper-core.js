@@ -78,9 +78,10 @@ export class LooperCore {
     else { [t.data, t.prev] = [t.prev, t.data]; this.events.push({type: 'take', index: i}); }
   }
   clear(i) {
-    if (this.rec) return;
+    if (this.rec?.index === i) this.#abort();
     this.tracks[i].data = null; this.tracks[i].prev = undefined;
-    if (this.tracks.every(t => !t.data)) this.length = 0;
+    // Nothing left to loop: stop, rather than leave the click and drums running.
+    if (!this.rec && this.tracks.every(t => !t.data)) { this.length = 0; this.state = 'stopped'; }
     this.events.push({type: 'take', index: i});
   }
   load(list) {

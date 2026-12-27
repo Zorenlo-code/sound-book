@@ -1,3 +1,4 @@
+import {CAPTURED} from './stompboxes.js';
 // The pages of the notebook, their paper modules and how each knob maps onto a sound preset.
 const round = (v, d = 2) => +v.toFixed(d);
 // knob(id, label, min, max, step, unit, read, write)
@@ -62,6 +63,9 @@ export const PAGES = [
     modules: [module('compressor'), module('overdrive'), {...amp, knobs: [...amp.knobs, highCut]},
       {...module('chorus'), note: 'Sur le son clair seulement', knobs: [...module('chorus').knobs, scaled('mix', 'Mix', 'mod', 'mix', 100)]},
       module('delay'), module('reverb')]},
+  // Green Day: the name is drawn on the page; the papers are placed by rows.
+  {id: 'greenday', title: 'Basket Case', artist: 'Green Day', sound: 'gd-basket', notes: {modulation: 'Trémolo de Boulevard'},
+    rows: [[module('gate'), amp], [module('modulation'), module('delay'), module('reverb')]], modules: [module('gate'), {...amp, knobs: [...amp.knobs, highCut]}, module('modulation'), module('delay'), module('reverb')]},
 ];
 
 // The pedalboard: every pedal of the chain, whatever the page. 'card' is the colour of its cardboard.
@@ -79,3 +83,45 @@ export const PEDALS = [
   pedal('delay', 'vert', 'green', {knobs: [{...module('delay').knobs[1], label: 'Temps'}, {...module('delay').knobs[2], label: 'Répétitions'},
     {...module('delay').knobs[0], label: 'Niveau'}]}),
 ];
+
+// Captured pedals: one at a time, so switching one on releases the others.
+const boxKnob = (box, id, label, min, max, step, unit, read, write) => knob(id, label, min, max, step, unit, p => read(p.stomp[box]), (p, v) => write(p.stomp[box], v));
+export const BOXES = CAPTURED.map(c => ({id: 'b-' + c.id, box: c.id, title: c.title, card: c.card, colour: c.colour,
+  on: p => p.stomp.active === c.id, toggle: p => { p.stomp.active = p.stomp.active === c.id ? null : c.id; },
+  knobs: [boxKnob(c.id, 'input', 'Attaque', -12, 12, 0.5, 'dB', s => s.input, (s, v) => { s.input = v; }),
+    boxKnob(c.id, 'tone', 'Tonalité', 0, 100, 1, '%', s => Math.round(s.tone * 100), (s, v) => { s.tone = v / 100; }),
+    boxKnob(c.id, 'level', 'Niveau', -18, 12, 0.5, 'dB', s => s.level, (s, v) => { s.level = v; })]}));
+
+// Pedals computed by the app, "inspired by" the classics.
+const percent = (key, sub, label, max = 100) => knob(sub, label, 0, max, 1, '%', p => Math.round(p[key][sub] * 100), (p, v) => { p[key][sub] = v / 100; });
+const trim = key => knob('level', 'Niveau', -18, 12, 0.5, 'dB', p => p[key].level, (p, v) => { p[key].level = v; });
+const effect = (key, title, card, colour, knobs) => ({id: 'x-' + key, title, card, colour, on: p => p[key].on, toggle: p => { p[key].on = !p[key].on; }, knobs});
+export const EXTRAS = [
+  effect('rat', 'Distorsion RAT', 'kraft', 'ivory', [percent('rat', 'amount', 'Drive'), percent('rat', 'tone', 'Tone'), trim('rat')]),
+  effect('face', 'Fuzz Face', 'rose', 'pink', [percent('face', 'amount', 'Fuzz'), trim('face')]),
+  effect('vibe', 'Uni-Vibe', 'bleu', 'blue', [knob('rate', 'Vitesse', 0.3, 8, 0.1, 'Hz', p => p.vibe.rate, (p, v) => { p.vibe.rate = v; }), percent('vibe', 'depth', 'Profondeur')]),
+  effect('octave', 'Octaveur', 'olive', 'yellow', [percent('octave', 'mix', 'Octave grave')]),
+  effect('auto', 'Auto-wah', 'moutarde', 'amber', [percent('auto', 'sense', 'Sensibilité'), percent('auto', 'peak', 'Résonance')]),
+  effect('tape', 'Écho à bande', 'vert', 'green', [knob('time', 'Temps', 60, 900, 5, 'ms', p => p.tape.time, (p, v) => { p.tape.time = v; }),
+    percent('tape', 'feedback', 'Répétitions', 85), percent('tape', 'mix', 'Niveau')]),
+];
+
+// The guitarists whose drawings are still to come share one layout: `rows` lists the papers of each row,
+// the upper one with the amp, the lower one leaving the left corner for the drawing.
+const all = [...MODULES, {...amp, knobs: [...amp.knobs, highCut]}];
+const onStage = p => ({...p, id: 's-' + p.id, stageCard: p.card, card: undefined});
+const byId = id => id === 'amp' ? all.at(-1) : MODULES.find(m => m.id === id) ?? onStage([...BOXES, ...EXTRAS].find(m => m.id === id));
+const hero = (id, artist, title, sound, upper, lower) => ({id, artist, title, sound, notes: {reverb: '', overdrive: '', wah: 'En option', compressor: ''},
+  rows: [upper.map(byId), lower.map(byId)], modules: [...upper, ...lower].map(byId)});
+PAGES.push(
+  hero('cobain', 'Kurt Cobain', 'Smells Like Teen Spirit', 'cob-verse', ['b-ds1', 'amp'], ['chorus', 'reverb']),
+  hero('angus', 'Angus Young', 'Back in Black', 'angus-bib', ['gate', 'amp'], ['reverb']),
+  hero('srv', 'Stevie Ray Vaughan', 'Pride and Joy', 'srv-pride', ['b-ts9', 'amp'], ['wah', 'reverb']),
+  hero('edge', 'The Edge', 'Where the Streets Have No Name', 'edge-streets', ['compressor', 'amp'], ['delay', 'reverb']),
+  hero('satriani', 'Joe Satriani', 'Surfing with the Alien', 'satch-surf', ['b-ds1', 'amp'], ['chorus', 'delay', 'reverb']),
+  hero('vanhalen', 'Eddie Van Halen', 'Eruption', 'evh-eruption', ['modulation', 'amp'], ['x-tape', 'reverb']),
+  hero('hendrix', 'Jimi Hendrix', 'Purple Haze', 'jimi-haze', ['x-face', 'amp'], ['wah', 'x-vibe', 'reverb']),
+  hero('clapton', 'Eric Clapton', 'Sunshine of Your Love', 'ec-woman', ['gate', 'amp'], ['reverb']),
+  hero('offspring', 'Noodles', 'Come Out and Play', 'off-play', ['gate', 'amp'], ['b-ts9', 'reverb']),
+  hero('kravitz', 'Lenny Kravitz', 'Are You Gonna Go My Way', 'lk-way', ['gate', 'amp'], ['reverb']),
+);

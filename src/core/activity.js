@@ -21,17 +21,3 @@ export function createActivity({threshold = 0.018, holdMs = 250, windowMs = 1500
     },
   };
 }
-
-// A single jump on a hard attack. Returns the pose to draw: 0 at rest, 1 to 3 while jumping.
-export function createStartle({threshold = 0.065, cooldownMs = 450, frameMs = 110} = {}) {
-  let armed = true, start = -Infinity;
-  return {
-    set threshold(v) { threshold = v; },
-    feed(rms, now) {
-      if (rms <= threshold * 0.55) armed = true;
-      if (armed && rms >= threshold) { armed = false; if (now - start >= cooldownMs) start = now; }
-      const age = now - start;
-      return age < frameMs * 3 ? 1 + Math.floor(age / frameMs) : 0;
-    },
-  };
-}

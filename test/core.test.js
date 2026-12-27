@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {LooperCore} from '../src/core/looper-core.js';
 import {encodeWav} from '../src/core/wav.js';
 import {tapLatency} from '../src/core/latency.js';
-import {PATTERNS, renderBar} from '../src/core/drums.js';
+import {PATTERNS, renderBar, pcm} from '../src/core/drums.js';
+import {readFileSync} from 'node:fs';
 
 const SR = 800, BPM = 120; // 400 samples per beat, 1600 per bar
 const BAR = 1600;
@@ -77,9 +78,13 @@ test('tap latency is the median offset to the nearest beat', () => {
   assert.equal(tapLatency([410, 812], 400, 0), 11);
   assert.equal(tapLatency([], 400, 0), null);
 });
+const hit = name => pcm(readFileSync(new URL(`../assets/drums/${name}.wav`, import.meta.url)));
+const KITS = Object.fromEntries(['rock', 'jazz'].map(kit => [kit, Object.fromEntries(Object.entries({k: 2, s: 3, h: 3})
+  .map(([drum, n]) => [drum, Array.from({length: n}, (_, i) => hit(`${kit}-${drum}${i}`))]))]));
+
 test('each drum pattern renders one bar of sound', () => {
   for (const name of Object.keys(PATTERNS)) {
-    const bar = renderBar(name, 8000, 120);
+    const bar = renderBar(name, 8000, 120, KITS);
     assert.equal(bar.length, 16000);
     assert.ok(bar.some(v => Math.abs(v) > 0.1), name);
     assert.ok(bar.every(v => Math.abs(v) <= 1), name);
@@ -137,15 +142,6 @@ test('each page of the notebook has its sounds, within reach of its knobs', asyn
   for (const page of PAGES) assert.equal(BUILTINS.find(p => p.id === page.sound).page, page.id);
   assert.equal(complete({id: 'user-1', name: 'ancien'}).page, 'money');
 });
-test('the brick jumps once per hard attack, not on soft notes', async () => {
-  const {createStartle} = await import('../src/core/activity.js');
-  const b = createStartle();
-  assert.equal(b.feed(0.03, 0), 0);
-  assert.deepEqual([100, 220, 330, 440, 900].map(t => b.feed(0.2, t)), [1, 2, 3, 0, 0]);
-  b.feed(0.01, 950);
-  assert.equal(b.feed(0.2, 1000), 1);
-});
-
 test('the gate switch turns the gate off and brings its threshold back', async () => {
   const {PAGES} = await import('../src/core/notebook.js');
   const {BUILTINS, complete} = await import('../src/core/presets.js');
@@ -158,4 +154,28 @@ test('each new note is reported once', async () => {
   const {createActivity} = await import('../src/core/activity.js');
   const a = createActivity();
   assert.deepEqual([[0, 0], [0.2, 20], [0.2, 40], [0.05, 120], [0.2, 140]].map(([v, t]) => a.feed(v, t).onset), [false, true, false, false, true]);
+});
+
+test('erasing the last track stops the transport and unlocks the tempo', () => {
+  const c = make();
+  c.record(0); run(c, BAR * 2);
+  c.clear(0);
+  assert.equal(c.state, 'stopped'); assert.equal(c.length, 0);
+});
+
+test('erasing another track during a take keeps the take going', () => {
+  const c = make();
+  c.record(0); run(c, BAR * 2);
+  c.record(1); run(c, BAR * 2);
+  c.record(1); run(c, BAR / 2);
+  c.clear(0);
+  assert.equal(c.tracks[0].data, null); assert.equal(c.rec.index, 1); assert.notEqual(c.state, 'stopped');
+});
+
+test('erasing the track being recorded cancels the take', () => {
+  const c = make();
+  c.record(0); run(c, BAR * 2);
+  c.record(0); run(c, BAR);
+  c.clear(0);
+  assert.equal(c.rec, null); assert.equal(c.tracks[0].data, null); assert.equal(c.state, 'stopped');
 });

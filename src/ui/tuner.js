@@ -5,18 +5,17 @@ import needleRed from '../../assets/carnet/tune-needle-red.webp';
 import needleGreen from '../../assets/carnet/tune-needle-green.webp';
 import pivot from '../../assets/carnet/tune-pivot.webp';
 import sheet from '../../assets/carnet/tune-sheet.webp';
-import rougePick from '../../assets/carnet/tune-pick-rouge.webp';
-import bleuPick from '../../assets/carnet/tune-pick-bleu.webp';
-import jaunePick from '../../assets/carnet/tune-pick-jaune.webp';
-import violetPick from '../../assets/carnet/tune-pick-violet.webp';
-import orangePick from '../../assets/carnet/tune-pick-orange.webp';
-import graphitePick from '../../assets/carnet/tune-pick-graphite.webp';
-import vertPick from '../../assets/carnet/tune-pick-vert.webp';
+import tape1 from '../../assets/carnet/tune-tape-1.webp';
+import tape2 from '../../assets/carnet/tune-tape-2.webp';
+import tape3 from '../../assets/carnet/tune-tape-3.webp';
+import tape4 from '../../assets/carnet/tune-tape-4.webp';
+import tape5 from '../../assets/carnet/tune-tape-5.webp';
+import tape6 from '../../assets/carnet/tune-tape-6.webp';
 
 const $ = id => document.getElementById(id);
 const IN_TUNE = 2;   // cents
 const SWEEP = 66.463 / 50;   // degrees of needle per cent on the drawn dial
-const PICKS = [rougePick, bleuPick, jaunePick, violetPick, orangePick, graphitePick];   // lowest string first
+const TAPES = [tape1, tape2, tape3, tape4, tape5, tape6];   // lowest string first
 const signed = c => c ? `${c > 0 ? '+' : '−'}${Math.abs(c)}¢` : '0¢';
 const french = (midi, i) => noteName(midi).name + (i === 0 ? ' grave' : i === 5 ? ' aigu' : '');
 const load = k => { try { return localStorage.getItem('sg.' + k); } catch { return null; } };
@@ -34,7 +33,7 @@ export function createTuner({guitar, quiet, rate}) {
       const b = document.createElement('button');
       b.type = 'button'; b.dataset.string = i;
       b.setAttribute('aria-pressed', chosen === i);
-      b.innerHTML = `<span class="pick"><img src="${PICKS[i]}" alt=""><img class="good" src="${vertPick}" alt="">${letter}</span><small>${french(midi, i)}</small>`;
+      b.innerHTML = `<span class="pick"><img src="${TAPES[i]}" alt=""><b>${letter}</b><small>${french(midi, i)}</small></span>`;
       b.onclick = () => { chosen = chosen === i ? null : i; recent = []; strings(); rest(); };
       return b;
     }));

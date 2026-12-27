@@ -8,11 +8,12 @@ import chevron from '../../assets/carnet/ico-chevron.webp';
 import sons from '../../assets/carnet/ico-note.webp';
 import pedales from '../../assets/carnet/ico-pedales.webp';
 import boucles from '../../assets/carnet/ico-boucles.webp';
+import carte from '../../assets/carnet/ico-carte.webp';
 import dash from '../../assets/carnet/ico-count.webp';
 import rec from '../../assets/carnet/ico-rec.webp';
 import play from '../../assets/carnet/ico-play.webp';
 import stop from '../../assets/carnet/ico-stop.webp';
-import accordeur from '../../assets/carnet/ico-accordeur.svg';
+import accordeur from '../../assets/carnet/ico-accordeur.webp';
 import reglages from '../../assets/carnet/ico-reglages.webp';
 import power from '../../assets/carnet/ico-power.webp';
 
@@ -54,6 +55,8 @@ function Sidebar() {
       <nav>
         {item('sons', 'Les sons', sons, {onClick: () => { setView('sons'); dispatchEvent(new Event('sg:home')); }, 'data-tab': 'sons',
           'aria-current': view === 'sons' ? 'page' : undefined})}
+        {item('carte', 'Carte pop-up', carte, {onClick: () => { setView('carte'); dispatchEvent(new Event('sg:carte')); }, 'data-tab': 'carte',
+          'aria-current': view === 'carte' ? 'page' : undefined})}
         {page('pedales', 'Pédalier', pedales)}
         {page('boucles', 'Boucles', boucles)}
         {page('accordeur', 'Accordeur', accordeur)}

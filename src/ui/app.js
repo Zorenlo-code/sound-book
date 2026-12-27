@@ -15,39 +15,56 @@ import {createSketch} from './sketch.js';
 import {PAGES, PEDALS, BOXES, EXTRAS} from '../core/notebook.js';
 import {capture} from '../core/stompboxes.js';
 import pageBrick from '../../assets/carnet/page-brick.webp';
+import pageBrickFrame from '../../assets/carnet/page-brick-frame.webp';
 import gilmourSprite from '../../assets/carnet/guitarist-gilmour.webp';
 import {turnPage, isTurning} from './turn.js';
 import {renderChooser} from './chooser.js';
 import {createPopbook} from './popbook.js';
 import pageHome from '../../assets/carnet/page-home.webp';
 import pageHomeTall from '../../assets/carnet/page-home-tall.webp';
+import pageHomeFrame from '../../assets/carnet/page-home-frame.webp';
+import pageHomeTallFrame from '../../assets/carnet/page-home-tall-frame.webp';
 import pageGod from '../../assets/carnet/page-god.webp';
+import pageGodFrame from '../../assets/carnet/page-god-frame.webp';
 import vaiSprite from '../../assets/carnet/guitarist-vai.webp';
 import pageKravitz from '../../assets/carnet/page-kravitz.webp';
+import pageKravitzFrame from '../../assets/carnet/page-kravitz-frame.webp';
 import kravitzSprite from '../../assets/carnet/guitarist-kravitz.webp';
 import pageOffspring from '../../assets/carnet/page-offspring.webp';
+import pageOffspringFrame from '../../assets/carnet/page-offspring-frame.webp';
 import offspringSprite from '../../assets/carnet/guitarist-offspring.webp';
 import pageClapton from '../../assets/carnet/page-clapton.webp';
+import pageClaptonFrame from '../../assets/carnet/page-clapton-frame.webp';
 import claptonSprite from '../../assets/carnet/guitarist-clapton.webp';
 import pageGreenday from '../../assets/carnet/page-greenday.webp';
+import pageGreendayFrame from '../../assets/carnet/page-greenday-frame.webp';
 import greendaySprite from '../../assets/carnet/guitarist-greenday.webp';
 import pageCobain from '../../assets/carnet/page-cobain.webp';
+import pageCobainFrame from '../../assets/carnet/page-cobain-frame.webp';
 import cobainSprite from '../../assets/carnet/guitarist-cobain.webp';
 import pageAngus from '../../assets/carnet/page-angus.webp';
+import pageAngusFrame from '../../assets/carnet/page-angus-frame.webp';
 import angusSprite from '../../assets/carnet/guitarist-angus.webp';
 import pageSrv from '../../assets/carnet/page-srv.webp';
+import pageSrvFrame from '../../assets/carnet/page-srv-frame.webp';
 import srvSprite from '../../assets/carnet/guitarist-srv.webp';
 import pageEdge from '../../assets/carnet/page-edge.webp';
+import pageEdgeFrame from '../../assets/carnet/page-edge-frame.webp';
 import edgeSprite from '../../assets/carnet/guitarist-edge.webp';
 import pageSatriani from '../../assets/carnet/page-satriani.webp';
+import pageSatrianiFrame from '../../assets/carnet/page-satriani-frame.webp';
 import satrianiSprite from '../../assets/carnet/guitarist-satriani.webp';
 import pageVanhalen from '../../assets/carnet/page-vanhalen.webp';
+import pageVanhalenFrame from '../../assets/carnet/page-vanhalen-frame.webp';
 import vanhalenSprite from '../../assets/carnet/guitarist-vanhalen.webp';
 import pageHendrix from '../../assets/carnet/page-hendrix.webp';
+import pageHendrixFrame from '../../assets/carnet/page-hendrix-frame.webp';
 import hendrixSprite from '../../assets/carnet/guitarist-hendrix.webp';
 import pageDoor from '../../assets/carnet/page-door.webp';
+import pageDoorFrame from '../../assets/carnet/page-door-frame.webp';
 import slashSprite from '../../assets/carnet/guitarist-slash.webp';
 import pageMoney from '../../assets/carnet/page-money.webp';
+import pageMoneyFrame from '../../assets/carnet/page-money-frame.webp';
 import knopflerSprite from '../../assets/carnet/guitarist-knopfler.webp';
 import paperTexture from '../../assets/carnet/paper.webp';
 import tape from '../../assets/carnet/masking-tape.webp';
@@ -62,21 +79,21 @@ const $ = id => document.getElementById(id);
 const frames = list => list.map(([x, y, w, h]) => ({x, y, w, h}));
 // The drawings of each page.
 const ART = {
-  money: {background: pageMoney, guitar: {url: knopflerSprite, frames: frames([[0, 0, 477, 594], [481, 0, 477, 576], [0, 598, 477, 583], [481, 598, 477, 549]])}},
-  gilmour: {background: pageBrick, guitar: {url: gilmourSprite, frames: frames([[0, 0, 470, 581], [474, 0, 470, 549], [0, 585, 470, 572], [474, 585, 470, 546]])}},
-  vai: {background: pageGod, guitar: {url: vaiSprite, frames: frames([[167, 8, 412, 588], [760, 30, 433, 566], [75, 636, 481, 597], [743, 687, 472, 544]])}},
-  slash: {background: pageDoor, guitar: {url: slashSprite, frames: frames([[160, 5, 383, 600], [750, 22, 407, 582], [70, 627, 476, 610], [741, 677, 452, 559]])}},
-  cobain: {background: pageCobain, guitar: {url: cobainSprite, frames: frames([[75, 9, 409, 610], [637, 34, 406, 584], [100, 639, 410, 604], [625, 702, 439, 539]])}},
-  angus: {background: pageAngus, guitar: {url: angusSprite, frames: frames([[163, 15, 399, 607], [730, 39, 431, 583], [91, 642, 453, 603], [654, 689, 515, 553]])}},
-  srv: {background: pageSrv, guitar: {url: srvSprite, frames: frames([[115, 0, 452, 616], [714, 20, 465, 595], [80, 635, 480, 615], [695, 667, 487, 581]])}},
-  edge: {background: pageEdge, guitar: {url: edgeSprite, frames: frames([[121, 13, 428, 606], [709, 32, 450, 588], [104, 646, 420, 596], [715, 690, 467, 551]])}},
-  satriani: {background: pageSatriani, guitar: {url: satrianiSprite, frames: frames([[154, 17, 417, 590], [736, 50, 438, 557], [103, 651, 445, 587], [711, 689, 483, 546]])}},
-  vanhalen: {background: pageVanhalen, guitar: {url: vanhalenSprite, frames: frames([[138, 3, 413, 613], [727, 27, 451, 590], [49, 641, 472, 605], [708, 654, 495, 590]])}},
-  hendrix: {background: pageHendrix, guitar: {url: hendrixSprite, frames: frames([[104, 0, 388, 615], [671, 16, 391, 599], [83, 630, 453, 614], [670, 661, 435, 583]])}},
-  clapton: {background: pageClapton, guitar: {url: claptonSprite, frames: frames([[143, 1, 409, 612], [722, 28, 436, 585], [106, 636, 428, 597], [725, 668, 453, 565]])}},
-  kravitz: {background: pageKravitz, guitar: {url: kravitzSprite, frames: frames([[115, 0, 443, 617], [727, 21, 424, 596], [49, 637, 466, 599], [700, 653, 485, 583]])}},
-  offspring: {background: pageOffspring, guitar: {url: offspringSprite, frames: frames([[139, 0, 384, 614], [717, 8, 440, 606], [95, 621, 436, 614], [710, 660, 468, 574]])}},
-  greenday: {background: pageGreenday, guitar: {url: greendaySprite, frames: frames([[151, 3, 415, 617], [739, 25, 426, 594], [83, 643, 477, 595], [724, 700, 469, 537]])}},
+  money: {background: pageMoney, frame: pageMoneyFrame, guitar: {url: knopflerSprite, frames: frames([[0, 0, 477, 594], [481, 0, 477, 576], [0, 598, 477, 583], [481, 598, 477, 549]])}},
+  gilmour: {background: pageBrick, frame: pageBrickFrame, guitar: {url: gilmourSprite, frames: frames([[0, 0, 470, 581], [474, 0, 470, 549], [0, 585, 470, 572], [474, 585, 470, 546]])}},
+  vai: {background: pageGod, frame: pageGodFrame, guitar: {url: vaiSprite, frames: frames([[167, 8, 412, 588], [760, 30, 433, 566], [75, 636, 481, 597], [743, 687, 472, 544]])}},
+  slash: {background: pageDoor, frame: pageDoorFrame, guitar: {url: slashSprite, frames: frames([[160, 5, 383, 600], [750, 22, 407, 582], [70, 627, 476, 610], [741, 677, 452, 559]])}},
+  cobain: {background: pageCobain, frame: pageCobainFrame, guitar: {url: cobainSprite, frames: frames([[75, 9, 409, 610], [637, 34, 406, 584], [100, 639, 410, 604], [625, 702, 439, 539]])}},
+  angus: {background: pageAngus, frame: pageAngusFrame, guitar: {url: angusSprite, frames: frames([[163, 15, 399, 607], [730, 39, 431, 583], [91, 642, 453, 603], [654, 689, 515, 553]])}},
+  srv: {background: pageSrv, frame: pageSrvFrame, guitar: {url: srvSprite, frames: frames([[115, 0, 452, 616], [714, 20, 465, 595], [80, 635, 480, 615], [695, 667, 487, 581]])}},
+  edge: {background: pageEdge, frame: pageEdgeFrame, guitar: {url: edgeSprite, frames: frames([[121, 13, 428, 606], [709, 32, 450, 588], [104, 646, 420, 596], [715, 690, 467, 551]])}},
+  satriani: {background: pageSatriani, frame: pageSatrianiFrame, guitar: {url: satrianiSprite, frames: frames([[154, 17, 417, 590], [736, 50, 438, 557], [103, 651, 445, 587], [711, 689, 483, 546]])}},
+  vanhalen: {background: pageVanhalen, frame: pageVanhalenFrame, guitar: {url: vanhalenSprite, frames: frames([[138, 3, 413, 613], [727, 27, 451, 590], [49, 641, 472, 605], [708, 654, 495, 590]])}},
+  hendrix: {background: pageHendrix, frame: pageHendrixFrame, guitar: {url: hendrixSprite, frames: frames([[104, 0, 388, 615], [671, 16, 391, 599], [83, 630, 453, 614], [670, 661, 435, 583]])}},
+  clapton: {background: pageClapton, frame: pageClaptonFrame, guitar: {url: claptonSprite, frames: frames([[143, 1, 409, 612], [722, 28, 436, 585], [106, 636, 428, 597], [725, 668, 453, 565]])}},
+  kravitz: {background: pageKravitz, frame: pageKravitzFrame, guitar: {url: kravitzSprite, frames: frames([[115, 0, 443, 617], [727, 21, 424, 596], [49, 637, 466, 599], [700, 653, 485, 583]])}},
+  offspring: {background: pageOffspring, frame: pageOffspringFrame, guitar: {url: offspringSprite, frames: frames([[139, 0, 384, 614], [717, 8, 440, 606], [95, 621, 436, 614], [710, 660, 468, 574]])}},
+  greenday: {background: pageGreenday, frame: pageGreendayFrame, guitar: {url: greendaySprite, frames: frames([[151, 3, 415, 617], [739, 25, 426, 594], [83, 643, 477, 595], [724, 700, 469, 537]])}},
 };
 const HK = /hughes|kettner|tubemeister|grandmeister|\bh ?& ?k\b/i;
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -224,6 +241,7 @@ function showPage(page) {
   shownPage = page.id;
   document.body.dataset.page = page.id;
   document.documentElement.style.setProperty('--page', `url(${ART[page.id].background})`);
+  document.documentElement.style.setProperty('--page-frame', `url(${ART[page.id].frame})`);
   characters.show(ART[page.id]);
   document.body.toggleAttribute('data-rows', !!page.rows);
   $('guitarist').setAttribute('aria-label', `${page.artist} dessiné, qui joue avec vous`);
@@ -557,7 +575,7 @@ $('exportmix').onclick = () => exportWav(false);
 $('exporttracks').onclick = () => exportWav(true);
 $('newsong').onclick = () => twice('all', () => { send('stop'); send('load', []); resetTracks(); $('songname').value = ''; });
 addEventListener('keydown', e => {
-  if (!engine || e.defaultPrevented || e.metaKey || e.ctrlKey || e.target.matches('input:not([type=range]):not([type=checkbox]), select')) return;
+  if (!engine || e.defaultPrevented || e.metaKey || e.ctrlKey || e.target.matches('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
   const key = e.key.toLowerCase();
   if (key === ' ') { e.preventDefault(); status.state === 'stopped' ? $('play').click() : send('stop'); }
   else if (key === 'r') record();
@@ -568,7 +586,7 @@ addEventListener('keydown', e => {
 addEventListener('beforeunload', e => { if (tracks.some(t => t.data)) e.preventDefault(); });
 
 $('drums').append(...Object.keys(PATTERNS).map(n => el('option', {value: n, textContent: n})));
-for (const [name, url] of [['--texture', paperTexture], ['--tape', tape], ['--home', pageHome], ['--home-tall', pageHomeTall], ['--card-kraft', kraftCard], ['--card-rose', roseCard], ['--card-olive', oliveCard], ['--card-moutarde', moutardeCard], ['--card-bleu', bleuCard], ['--card-vert', vertCard]]) document.documentElement.style.setProperty(name, `url(${url})`);
+for (const [name, url] of [['--texture', paperTexture], ['--tape', tape], ['--home', pageHome], ['--home-tall', pageHomeTall], ['--home-frame', pageHomeFrame], ['--home-tall-frame', pageHomeTallFrame], ['--card-kraft', kraftCard], ['--card-rose', roseCard], ['--card-olive', oliveCard], ['--card-moutarde', moutardeCard], ['--card-bleu', bleuCard], ['--card-vert', vertCard]]) document.documentElement.style.setProperty(name, `url(${url})`);
 // The guitarist listens to the guitar itself, before any echo or reverb.
 const heard = new Float32Array(1024);
 const sketch = createSketch({under: $('sketch-under'), over: $('sketch-over'), guitar: $('guitarist'), sound: () => current,
@@ -596,12 +614,15 @@ renderSounds(); renderTracks(); listSongs();
 const tuner = createTuner({guitar: () => live, quiet, rate: () => ctx.sampleRate});
 // « Les sons » in the menu leads to the front page.
 addEventListener('sg:home', () => document.body.hasAttribute('data-choose') ? popbook.close() : turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
+// « Carte postale » has the front page's paper, with the pop-up notebook alone on it: it opens by itself.
+addEventListener('sg:carte', () => { document.body.dataset.view = 'carte'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); popbook.open(); });
 const lastOf = page => allPresets().find(x => x.id === lastSound[page.id]) ?? builtin(page.sound);
 renderChooser($('choose'), PAGES, p => choose(lastOf(p)));
 const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () => current, last: p => complete(lastOf(p)),
   sounds: page => allPresets().filter(p => pageOf(p) === page).map(complete),
   select: preset => { current = structuredClone(complete(preset)); renderSounds(); applyPreset(); },
-  full: choose, level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click()});
+  level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click(),
+  ctx: () => ctx, nodes: () => ({engine, looper}), latency: latencySamples});
 Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); });
 // Used by test/levels.py to render sounds offline.
 window.studio = {createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};

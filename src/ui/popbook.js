@@ -1,4 +1,4 @@
-// The pop-up book of the front page: closed, a small card beside the grid; open, one page per guitarist that stands up,
+// The pop-up notebook of « Carte postale »: closed, it lies flat; open, one page per guitarist that stands up,
 // plays along with the guitar, and turns to the next. A second way through the same sounds.
 import card from '../../assets/carnet/popup-card.webp';
 import cardTall from '../../assets/carnet/popup-card-tall.webp';
@@ -21,8 +21,11 @@ import flap from '../../assets/carnet/menu-flap.webp';
 import tapeWide from '../../assets/carnet/button-tape-wide.webp';
 import tapeNarrow from '../../assets/carnet/button-tape-narrow.webp';
 import tapeGo from '../../assets/carnet/button-tape-go.webp';
+import bookShut from '../../assets/carnet/popup-closed.webp';
+import bookHalf from '../../assets/carnet/popup-half.webp';
 import {createActivity} from '../core/activity.js';
 import {sprite} from './guitarist.js';
+import {createPostcard} from './postcard.js';
 
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter(Boolean)); return e; };
 // Each page's own little character, drawn straight on the back page.
@@ -37,8 +40,8 @@ export function createPopbook(root, app) {
   let at = 0, opened = false, turning = false, wanted = null;
   const art = () => app.art[pages[at].id];
 
-  const closed = el('button', {type: 'button', className: 'pb-closed'},
-    el('span', {className: 'pb-cover'}, el('strong', {textContent: 'Pop-up'}), el('small', {textContent: 'ouvre-moi'})));
+  // The closed notebook: seen when it opens, or after « Refermer » (a click reopens it).
+  const closed = el('button', {type: 'button', className: 'pb-closed', title: 'Ouvrir le pop-up'}, el('img', {src: bookShut, alt: ''}));
   closed.setAttribute('aria-label', 'Ouvrir le livre pop-up des guitaristes');
 
   const lid = el('div', {className: 'pb-lid'}), leaf = el('div', {className: 'pb-lid pb-leaf', hidden: true});
@@ -51,12 +54,16 @@ export function createPopbook(root, app) {
   const tray = el('div', {className: 'pb-tray'});
   // The shadow is cast by the whole book, from a parent that nothing clips.
   const base = el('div', {className: 'pb-base'}, floor, lid, leaf);
-  const book = el('div', {className: 'pb-book'}, base, pieces, notes, tray);
+  const shell = (name, src) => el('img', {className: `pb-shell pb-${name}`, src, alt: '', hidden: true});
+  const shut = shell('shut', bookShut), half = shell('half', bookHalf);
+  const book = el('div', {className: 'pb-book'}, base, pieces, notes, tray, shut, half);
 
   const button = (text, onclick, kind = '') => el('button', {type: 'button', className: 'pb-btn ' + kind, textContent: text, onclick});
   const plug = button('Brancher ma guitare', () => app.power(), 'go');
+  const postcard = createPostcard(root, app);
+  const send = button('Créer ma carte postale', () => postcard.open({page: pages[at], index: at, art: art().guitar, doodle: FRIENDS[pages[at].id], chosen: soundOf(at)}), 'go');
   const bar = el('div', {className: 'pb-bar'},
-    button('← Page', () => turnTo(at - 1)), plug, button('Tous les réglages', () => app.full(app.current())), button('Refermer', () => close()), button('Page →', () => turnTo(at + 1)));
+    button('← Page', () => turnTo(at - 1)), plug, send, button('Refermer', () => fold()), button('Page →', () => turnTo(at + 1)));
   const names = pages.map((p, i) => el('button', {type: 'button', textContent: p.artist, onclick: () => turnTo(i)}));
   const list = el('nav', {className: 'pb-list'}, el('h2', {textContent: 'Guitaristes'}), el('div', {}, ...names));
   list.setAttribute('aria-label', 'Choisir un guitariste');
@@ -66,7 +73,7 @@ export function createPopbook(root, app) {
   const view = el('div', {className: 'pb', hidden: true}, main, list);
   // On a phone the cards go under the book, where a finger can reach them.
   const place = () => narrow.matches ? main.insertBefore(tray, bar) : book.append(tray);
-  root.append(closed, view);
+  root.append(el('h1', {className: 'pb-head', textContent: 'Ma carte pop-up sonore'}), closed, view);
 
   const picture = () => el('img', {className: 'pb-card', src: narrow.matches ? cardTall : card, alt: ''});
   function backdrop(i, sound) {
@@ -122,43 +129,90 @@ export function createPopbook(root, app) {
     if (wanted !== null) { const next = wanted; wanted = null; turnTo(next); }
   }
 
+  // From the closed notebook to the open pages and back, through the half-open drawing.
+  // `run` changes whenever the book is closed at once, so that a move under way gives up.
+  let run = 0;
+  const move = (e, frames, duration) => e.animate(frames, {duration, easing: 'cubic-bezier(.4,0,.25,1)', fill: 'both'}).finished.catch(() => {}); // cancelled when the book is closed at once
+  const FLAT = {transform: 'none', opacity: 1}, lifted = {transform: 'scaleY(1.3)', opacity: 0}, low = {transform: 'scaleY(.55)', opacity: 0};
+  const lidAt = angle => ({transform: `perspective(2200px) rotateX(${angle}deg)`});
+  function rest() {
+    for (const e of [shut, half, lid]) e.getAnimations().forEach(a => a.cancel());
+    shut.hidden = half.hidden = true;
+    view.classList.remove('moving');
+    book.classList.remove('shell');
+    turning = false;
+    wanted = null;
+  }
+  function hold() {
+    turning = true; // no page turns while the cover moves
+    view.classList.add('moving');
+    book.classList.add('shell');
+  }
+
   async function open() {
     if (opened) return;
     opened = true;
-    const shown = pages.findIndex(p => p.id === app.current().page);
+    const mine = ++run, shown = pages.findIndex(p => p.id === app.current().page);
     at = Math.max(0, shown);
     root.classList.add('popped');
     view.hidden = false;
-    book.classList.remove('up', 'open');
+    book.classList.remove('up');
+    book.classList.add('open');
     dress();
     scrollTo({top: 0});
-    book.offsetWidth;
-    book.classList.add('open');
     requestAnimationFrame(tick);
-    await wait(850);
-    if (opened) book.classList.add('up');
+    if (!still.matches) {
+      hold();
+      shut.hidden = false;
+      await wait(350); // long enough to see the closed notebook
+      if (mine !== run) return;
+      half.hidden = false;
+      await Promise.all([move(shut, [FLAT, lifted], 340), move(half, [low, FLAT], 340)]);
+      await wait(110);
+      if (mine !== run) return;
+      book.classList.remove('shell');
+      await Promise.all([move(lid, [lidAt(-52), lidAt(0)], 560), move(half, [FLAT, {opacity: 0}], 260)]);
+      if (mine !== run) return;
+      rest();
+    }
+    book.classList.add('up');
+  }
+  async function fold() {
+    if (!opened || turning) return;
+    const mine = run;
+    if (!still.matches) {
+      book.classList.remove('up');
+      hold();
+      book.classList.remove('shell');
+      await wait(380);
+      if (mine !== run) return;
+      half.hidden = false;
+      await Promise.all([move(lid, [lidAt(0), lidAt(-52)], 420), move(half, [{opacity: 0}, {opacity: 0, offset: 0.6}, FLAT], 420)]);
+      if (mine !== run) return;
+      book.classList.add('shell');
+      shut.hidden = false;
+      await Promise.all([move(half, [FLAT, low], 320), move(shut, [lifted, FLAT], 320)]);
+      await wait(350);
+      if (mine !== run) return;
+    }
+    close();
   }
   function close() {
     opened = false;
+    run++;
+    rest();
     root.classList.remove('popped');
     view.hidden = true;
     book.classList.remove('up', 'open');
     closed.focus({preventScroll: true});
   }
   closed.onclick = open;
-  // Coming back from the normal view: show the sound as it was left there.
-  addEventListener('sg:home', () => {
-    if (!opened || document.body.hasAttribute('data-choose')) return;
-    const shown = pages.findIndex(p => p.id === app.current().page);
-    if (shown >= 0) at = shown;
-    setTimeout(dress, 0);
-  });
   narrow.addEventListener('change', () => opened && dress());
   addEventListener('keydown', e => {
-    if (!opened || !document.body.hasAttribute('data-choose') || e.target.closest?.('input,select,textarea')) return;
+    if (!opened || document.body.dataset.view !== 'carte' || postcard.opened || e.target.closest?.('input,select,textarea')) return;
     if (e.key === 'ArrowRight') turnTo(at + 1);
     else if (e.key === 'ArrowLeft') turnTo(at - 1);
-    else if (e.key === 'Escape') close();
+    else if (e.key === 'Escape') fold();
   });
   let from = null;
   book.addEventListener('pointerdown', e => { from = e.clientX; });

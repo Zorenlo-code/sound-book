@@ -64,7 +64,7 @@ export const PAGES = [
       {...module('chorus'), note: 'Sur le son clair seulement', knobs: [...module('chorus').knobs, scaled('mix', 'Mix', 'mod', 'mix', 100)]},
       module('delay'), module('reverb')]},
   // Green Day: the name is drawn on the page; the papers are placed by rows.
-  {id: 'greenday', title: 'Basket Case', artist: 'Green Day', sound: 'gd-basket', notes: {modulation: 'Trémolo de Boulevard'},
+  {id: 'greenday', title: 'Basket Case', artist: 'Billie Joe Armstrong', sound: 'gd-basket', notes: {modulation: 'Trémolo de Boulevard'},
     rows: [[module('gate'), amp], [module('modulation'), module('delay'), module('reverb')]], modules: [module('gate'), {...amp, knobs: [...amp.knobs, highCut]}, module('modulation'), module('delay'), module('reverb')]},
 ];
 

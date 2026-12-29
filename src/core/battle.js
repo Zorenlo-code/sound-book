@@ -1,6 +1,7 @@
 // The battle: phrases made up in a guitarist's manner, played from single recorded notes, and whose turn it is.
 
-import {STYLES, lick} from './licks.js';
+import {STYLES} from './licks.js';
+import {improvise} from './improv.js';
 export {STYLES};
 
 export function noteName(name) {
@@ -10,25 +11,30 @@ export function noteName(name) {
 
 const random = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-// A question and its answer, both picked among his licks.
+// A question and its answer, improvised.
 export function phrase(style, seed) {
-  const r = random(seed), pick = list => list[Math.floor(r() * list.length)];
+  const r = random(seed);
+  const id = Object.keys(STYLES).find(key => STYLES[key] === style);
   const beat = 60 / (style.bpm[0] + r() * (style.bpm[1] - style.bpm[0]));
   const notes = [];
-  let at = 0.15;
-  for (const line of [pick(style.ask), pick(style.answer)]) {
-    for (const {step, chord, beats, how} of lick(line)) {
-      const dur = beats * beat;
-      // No player is exactly on time, nor picks every note alike.
-      if (step !== null) notes.push({midi: style.root + step, chord, at: at + (r() - 0.5) * 0.02, dur, vel: 0.7 + r() * 0.3,
-        bend: how.b ?? 0, release: !!how.r, vib: how.v ? style.vibrato.depth * (0.75 + r() * 0.5) : 0, hz: style.vibrato.hz,
-        slur: !!how.s, slide: !!how.g, mute: !!how.m, dive: how.d ?? 0});
-      at += dur;
-    }
-    at += beat * 0.5;
+  let at = 0.05;
+  for (const {step, chord, beats, how} of improvise(id, style, r, beat)) {
+    // No player is exactly on time, nor picks every note alike.
+    const late = (r() - 0.5) * 0.016;
+    notes.push({midi: style.root + step, chord, at: at + late, dur: beats * beat, vel: 0.7 + r() * 0.3,
+      bend: how.b ?? 0, release: !!how.r, vib: how.v ? style.vibrato.depth * (0.75 + r() * 0.5) : 0, hz: style.vibrato.hz,
+      slur: !!how.s, slide: !!how.g, mute: !!how.m, dive: how.d ?? 0});
+    at += beats * beat;
   }
-  notes.forEach((n, i) => { if (i + 1 < notes.length) n.dur = Math.min(n.dur, notes[i + 1].at - n.at); });
-  return {notes, seconds: at + 0.6};
+  // Each note rings until the next one is picked.
+  notes.forEach((n, i) => { n.dur = i + 1 < notes.length ? notes[i + 1].at - n.at : Math.min(2.2, n.dur); });
+  // A slur only goes as far as the string still sings: then it is picked again.
+  let picked = notes[0];
+  notes.forEach((n, i) => {
+    if (i && n.slur && (picked.mute || n.at + n.dur - picked.at > 1.5)) n.slur = false;
+    if (!n.slur) picked = n;
+  });
+  return {notes, seconds: notes.at(-1).at + notes.at(-1).dur + 0.15};
 }
 
 // How far above its fretted pitch a note is, `t` seconds after its start.
@@ -77,7 +83,7 @@ export function renderPhrase({notes, seconds}, bank, rate) {
         const v = from.data[k] + (from.data[k + 1] - from.data[k]) * (read - k);
         const fade = Math.min(1, j / (0.002 * rate), (length - 1 - j) / release);
         // The side of the hand on the strings stops them short.
-        out[start + j] += v * first.vel * fade * (first.mute ? 1.3 * Math.exp(-14 * j / rate) : 1);
+        out[start + j] += v * first.vel * fade * (first.mute ? 1.3 * Math.exp(-6 * j / rate) : 1);
         read += 2 ** ((pitch - from.midi) / 12) * from.rate / rate;
       }
     });
@@ -87,14 +93,26 @@ export function renderPhrase({notes, seconds}, bank, rate) {
   return out;
 }
 
-// True once the player has really played and then been silent long enough.
-export function createTurn({silenceMs = 2200, leastMs = 250} = {}) {
-  let heard = 0, lastLoud = null, last = null;
+// Hears when the player has finished. `floor`: the level of the guitar when nobody plays (hum, hiss), so that a noisy
+// pickup does not pass for playing, nor a soft touch for silence.
+export function createTurn({floor = 0, silenceMs = 1400, ringMs = 4500, waitMs = 15000, leastMs = 250} = {}) {
+  let heard = 0, start = null, last = null, sound = null, attack = null, peak = 0, recent = [];
   return {
     feed(level, threshold, now) {
-      if (level >= threshold) { if (last !== null) heard += Math.min(50, now - last); lastLoud = now; }
+      start ??= now;
+      const step = last === null ? 0 : Math.min(50, now - last);
       last = now;
-      return heard >= leastMs && now - lastLoud >= silenceMs;
+      const gate = Math.max(Math.min(floor, 0.05) * 1.8, Math.min(threshold, 0.007));
+      // A new pick: the level jumps above where it just was.
+      const before = recent.length ? Math.min(...recent) : level;
+      if (level >= gate && level > before * 1.3) attack = now;
+      recent = [...recent.slice(-7), level];
+      peak = Math.max(level, peak * Math.exp(-step / 5000));
+      if (level >= gate) { heard += step; attack ??= now; }
+      // Still playing: well above the noise, and not merely the tail of what was played.
+      if (level >= gate && level >= peak * 0.22) sound = now;
+      if (heard < leastMs) return now - start >= waitMs;
+      return now - sound >= silenceMs || now - attack >= ringMs;
     },
   };
 }
@@ -128,4 +146,33 @@ export function panCrop(crop, dx, dy, overX, overY) {
   const move = (at, d, over) => over > 0.5 ? Math.min(1, Math.max(0, at - d / over)) : at;
   crop.x = move(crop.x, dx, overX);
   crop.y = move(crop.y, dy, overY);
+}
+
+// The crowd lives on the notes: each one makes it hop and change its arms, higher when played harder.
+// Loudness is judged against the loudest heard lately, so that a weak guitar gets a crowd too.
+// Poses: 0 one arm up, 1 two, 2 three.
+export function createCrowd() {
+  let peak = 0, pose = 0, jump = 0, changed = -Infinity, note = -Infinity, last = null;
+  return {
+    feed(side, level, onset, ms) {
+      const dt = last === null ? 0 : Math.min(0.1, (ms - last) / 1000);
+      last = ms;
+      const cheering = side === 'done';
+      peak = Math.max(level, peak * Math.exp(-dt / 8));
+      const strength = cheering ? 1 : peak > 0 ? level / peak : 0;
+      const hit = cheering ? ms - note >= 420 : onset;
+      jump *= Math.exp(-dt / 0.14);
+      if (jump < 1) jump = 0;
+      if (hit) {
+        note = ms;
+        jump = Math.max(jump, 8 + 28 * strength);
+        if (ms - changed >= 180) {
+          const high = strength > 0.6 ? 2 : 1;
+          pose = pose === high ? high - 1 : high;
+          changed = ms;
+        }
+      } else if (ms - note > 900) pose = 0;
+      return {pose, jump};
+    },
+  };
 }

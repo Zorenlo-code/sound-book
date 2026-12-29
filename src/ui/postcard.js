@@ -114,7 +114,7 @@ function drawCard(g, scene, layout, state) {
 
   const [sx, sy] = L.sign;
   g.save(); g.translate(sx, sy); g.rotate(-0.035); g.textAlign = 'center'; g.fillStyle = '#5b554a'; g.font = '700 42px Caveat';
-  g.fillText('Carnet de son', 0, 0);
+  g.fillText('SoundBook', 0, 0);
   g.strokeStyle = '#c4573f'; g.lineWidth = 3; g.beginPath(); g.moveTo(-105, 12); g.quadraticCurveTo(0, 6, 108, 7); g.stroke(); g.restore();
 
   g.save(); g.font = `700 ${L.note}px Caveat`; g.fillStyle = '#8d2f1f'; g.textAlign = 'center';

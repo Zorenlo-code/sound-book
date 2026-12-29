@@ -269,7 +269,7 @@ function showPage(page) {
   characters.show(ART[page.id]);
   document.body.toggleAttribute('data-rows', !!page.rows);
   $('guitarist').setAttribute('aria-label', `${page.artist} dessiné, qui joue avec vous`);
-  $('page').setAttribute('aria-label', `Carnet de son : ${page.title}, ${page.artist}`);
+  $('page').setAttribute('aria-label', `SoundBook : ${page.title}, ${page.artist}`);
   local.set('page', page.id);
 }
 async function applyPreset() {
@@ -441,7 +441,7 @@ function share() {
   $('share-note').textContent = !ampById(sound.amp) && sound.amp !== 'none' || !CABS[sound.cab] && sound.cab !== 'none'
     ? 'Ton ampli ou baffle chargé depuis un fichier n’est pas compris dans le lien.' : 'Le lien contient tous les réglages. Envoie-le par message ou par mail.';
   $('share-send').hidden = !navigator.share;
-  $('share-send').onclick = () => navigator.share({title: `Carnet de son : ${name}`, url: link}).catch(() => {});
+  $('share-send').onclick = () => navigator.share({title: `SoundBook : ${name}`, url: link}).catch(() => {});
 }
 async function copyLink() {
   const field = $('share-link');
@@ -826,3 +826,8 @@ const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () 
 Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); receiveFromAddress(); });
 // Used by test/levels.py to render sounds offline.
 window.studio = {makeVoice, createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};
+
+// The opening page stays long enough to be seen once the app is ready; a touch passes it at once.
+const splash = $('splash'), pass = () => splash.classList.add('gone');
+splash.onclick = pass;
+setTimeout(pass, 1800);

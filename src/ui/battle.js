@@ -23,7 +23,7 @@ import tapeNarrow from '../../assets/carnet/button-tape-narrow.webp';
 import tapeGo from '../../assets/carnet/button-tape-go.webp';
 import recorderWorklet from 'worklet:../core/recorder-worklet.js';
 import {createActivity} from '../core/activity.js';
-import {createTurn, turnAt, rise, INTRO, dusk, STYLES, panCrop} from '../core/battle.js';
+import {createCrowd, createTurn, turnAt, rise, INTRO, dusk, STYLES, panCrop} from '../core/battle.js';
 import {mixTake, levelAt, videoType, videoName, isUniversal} from '../core/postcard.js';
 import {encodeWav} from '../core/wav.js';
 import {makeVoice} from './battlesound.js';
@@ -208,26 +208,26 @@ function drawStage(scene, s) {
 
 // Turns what is heard into poses, shaking amps and a restless crowd.
 function createLife() {
-  let him = createActivity(), me = createActivity(), step = 0, last = null, loud = 0;
+  let him = createActivity(), me = createActivity(), crowd = createCrowd(), step = 0, last = null;
   return {
-    reset() { him = createActivity(); me = createActivity(); step = 0; last = null; loud = 0; },
+    reset() { him = createActivity(); me = createActivity(); crowd = createCrowd(); step = 0; last = null; },
     // `side`: 'him', 'me', 'done' or null. `since`: seconds in this turn.
     feed(side, since, level, ms, threshold) {
       const dt = last === null ? 0 : Math.min(0.1, (ms - last) / 1000);
       last = ms;
       const who = side === 'me' ? me : him;
       who.threshold = side === 'me' ? threshold : 0.02;
-      const {playing, fps, rate} = who.feed(side === 'me' || side === 'him' ? level : 0, ms);
+      const heard = side === 'me' || side === 'him' ? level : 0;
+      const {playing, fps, onset} = who.feed(heard, ms);
       step = playing ? step + dt * fps : 0;
       const pose = playing ? [1, 2, 3, 2][Math.floor(step / 2) % 4] : 0, shake = playing ? 1 + Math.floor(ms / 70) % 2 : 0;
-      const aim = side === 'done' ? 1 : playing ? Math.min(1, 0.3 + rate / 6 + level) : 0;
-      loud += (aim - loud) * Math.min(1, dt * (aim > loud ? 3 : 1.2));
+      const {pose: arms, jump} = crowd.feed(side, heard, onset, ms);
       const slide = clamp(since / 0.6), eased = slide * slide * (3 - 2 * slide);
       return {
         light: side === 'me' ? eased : side === 'him' ? 1 - eased : 0.5,
         him: side === 'him' ? pose : side === 'done' ? 2 : 0, me: side === 'me' ? pose : side === 'done' ? 2 : 0,
         leftAmp: side === 'him' ? shake : 0, rightAmp: side === 'me' ? shake : 0,
-        crowd: loud < 0.3 ? 0 : loud < 0.55 ? 3 : loud < 0.75 ? 1 : 2, jump: Math.abs(Math.sin(ms / 140)) * loud * 10,
+        crowd: arms, jump,
       };
     },
   };
@@ -248,7 +248,7 @@ function drawVideo(g, stage, artist) {
 export function createBattle(root, app) {
   let scene = null, page = null, mode = 'idle', photo = null, take = null, video = null, recorder = null, bus = null, parts = null,
     session = 0, began = 0, log = [], voice = null, source = null, next = null, turn = null, abort = null, player = null,
-    seed = Math.floor(Math.random() * 1e6);
+    seed = Math.floor(Math.random() * 1e6), noise = [];
   const crop = {x: 0.5, y: 0.5, zoom: 1}, life = createLife();
 
   const stage = el('canvas', {className: 'pc-stage'});
@@ -352,7 +352,7 @@ export function createBattle(root, app) {
     await app.ctx().resume();
     await record();
     if (mine !== session) return;
-    began = app.ctx().currentTime; log = []; life.reset();
+    began = app.ctx().currentTime; log = []; noise = []; life.reset();
     his();
   }
   async function his() {
@@ -366,20 +366,21 @@ export function createBattle(root, app) {
     source = new AudioBufferSourceNode(app.ctx(), {buffer: voice.buffer});
     source.connect(app.ctx().destination); source.connect(bus);
     voice.start = app.ctx().currentTime;
-    source.onended = () => { if (mine === session && mode === 'him') yourTurn(); };
     source.start();
     log.push({at: elapsed(), side: 'him'});
     mode = 'him'; say(`${artist()} joue (${voice.sound}). Écoute…`); refresh();
     prepare();
   }
   function yourTurn() {
-    turn = createTurn();
+    // The quietest the guitar has been lately is its own noise.
+    const quiet = [...noise].sort((a, b) => a - b)[Math.floor(noise.length / 10)] ?? 0;
+    turn = createTurn({floor: quiet});
     log.push({at: elapsed(), side: 'me'});
     mode = 'me'; say('À toi ! Il reprend quand tu t’arrêtes.'); refresh();
   }
   function hush() {
     if (!source) return;
-    source.onended = null; source.stop(); source.disconnect(); source = null;
+    source.stop(); source.disconnect(); source = null;
   }
   function finish() {
     if (!fighting()) return;
@@ -488,7 +489,12 @@ export function createBattle(root, app) {
       const t = elapsed();
       clock.textContent = time(t);
       if (t >= LONGEST) finish();
-      else if (mode === 'me' && turn.feed(app.level(), app.threshold(), now)) his();
+      else if (mode === 'me') { if (turn.feed(app.level(), app.threshold(), now)) his(); }
+      else {
+        noise.push(app.level()); if (noise.length > 600) noise.shift();
+        // The amp and the echo go on dying away while the player already answers.
+        if (mode === 'him' && app.ctx().currentTime - voice.start >= voice.seconds) yourTurn();
+      }
     }
     if (mode !== 'render' && !stage.hidden) {
       let moment;

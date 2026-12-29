@@ -46,7 +46,7 @@ export function createPopbook(root, app) {
   let at = 0, opened = false, turning = false, wanted = null;
   const art = () => app.art[pages[at].id];
 
-  // The closed notebook: seen when it opens, or after « Refermer » (a click reopens it).
+  // The closed notebook: seen when it opens, or when the book is folded (a click reopens it).
   const closed = el('button', {type: 'button', className: 'pb-closed', title: 'Ouvrir le pop-up'}, el('img', {src: bookShut, alt: ''}));
   closed.setAttribute('aria-label', 'Ouvrir le livre pop-up des guitaristes');
 
@@ -71,7 +71,7 @@ export function createPopbook(root, app) {
   const battle = createBattle(root, app);
   const duel = button('La battle', () => battle.open({page: pages[at], art: art().guitar, onClose: () => { if (!opened) return; lid.replaceChildren(...backdrop(at, soundOf(at))); fillTray(); }}), 'go');
   const bar = el('div', {className: 'pb-bar'},
-    button('← Page', () => turnTo(at - 1)), plug, duel, send, button('Refermer', () => fold()), button('Page →', () => turnTo(at + 1)));
+    button('← Page', () => turnTo(at - 1)), plug, duel, send, button('Page →', () => turnTo(at + 1)));
   const names = pages.map((p, i) => el('button', {type: 'button', textContent: p.artist, onclick: () => turnTo(i)}));
   const list = el('nav', {className: 'pb-list'}, el('h2', {textContent: 'Guitaristes'}), el('div', {}, ...names));
   list.setAttribute('aria-label', 'Choisir un guitariste');

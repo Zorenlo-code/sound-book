@@ -108,6 +108,10 @@ main>section:not(#page):is([data-view~=pedales],[data-view=boucles],[data-view=r
 #about{position:absolute;left:0;top:55%;width:17%;margin:0;padding:1.32cqw 1.06cqw;font:700 1.66cqw/1.15 var(--hand);text-align:center;transform:rotate(-2deg)}
 #notebook{position:absolute;left:80.6%;top:29%;width:15.6%;height:42%;padding:1.1cqw .8cqw;display:flex;flex-direction:column;gap:.45cqw}
 #notebook h3{font-size:1.6cqw;line-height:1}
+/* The door to the battle, on the guitarist's own page. */
+#battle{position:absolute;left:80.6%;top:67.5%;width:15.6%;z-index:2;border:0;background:var(--card-rose) center/100% 100%;font:700 2cqw/1 var(--hand);color:#5c150b;padding:.9cqw .5cqw;cursor:pointer;rotate:-1.5deg}
+#battle:hover{rotate:1deg}
+@media (min-width:821px){#page:has(#battle:not([hidden])) #notebook{height:36.5%}}
 #presets{flex:1;display:flex;flex-direction:column;gap:.35cqw;overflow:auto;min-height:0}
 #notebook button{font-size:.82cqw;padding:.32cqw .5cqw}
 #presets button{font:700 1.15cqw var(--hand);text-align:left;flex:none}
@@ -347,7 +351,10 @@ body[data-view=sons] #page{display:grid;grid-template-columns:minmax(0,2.6fr) mi
 #page #guitarist{position:fixed;z-index:2;left:4px;bottom:calc(68px + env(safe-area-inset-bottom));width:var(--figure);height:var(--figure);filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(2px 4px 6px #5f543899)}
 #sketch-under{z-index:1}
 body[data-view=sons]:not([data-choose]){padding-bottom:calc(86px + var(--figure) + env(safe-area-inset-bottom))}
-#page #notebook{grid-area:notebook;justify-self:center;width:min(100%,640px);position:relative;left:auto;top:auto;height:auto;padding:14px 10px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#page #battle{grid-area:battle;position:relative;left:auto;top:auto;justify-self:center;width:min(100%,320px);font-size:28px;padding:14px}
+#page #battle[hidden]{display:none}
+  body[data-view=sons] #page{grid-template-areas:"cover side" "battle battle" "notebook notebook" "stage stage"}
+  #page #notebook{grid-area:notebook;justify-self:center;width:min(100%,640px);position:relative;left:auto;top:auto;height:auto;padding:14px 10px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #notebook h3,#presets,#notebook .pair{grid-column:1/-1}
 #notebook h3{font-size:22px}
 #presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;max-height:190px}
@@ -511,6 +518,38 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
 }
 @media(prefers-reduced-motion:reduce){.pb-lid,.pb-pop,.pb-book.up .pb-pop,.pb-closed img,.pb-sound{transition:none}.pb-book.playing .pb-doodle{animation:none}}
 #choose.posting>.pb{display:none}
+#choose.dueling>:not(.bt){display:none}
+.bt .pc-stage{width:min(100%,calc((100vh - 300px) * 1.777))}
+/* The whole hall is dark, the page around the book included. */
+.bt::before{content:'';position:fixed;inset:0;background:#110e12;z-index:0;pointer-events:none;animation:bt-dusk 2.2s ease-in-out both}
+/* Coming in: the hall darkens, the heading drops in, the controls stand up once the stage has. */
+@keyframes bt-dusk{from{opacity:0}}
+@keyframes bt-drop{from{opacity:0;translate:0 -24px}}
+@keyframes bt-stand{from{opacity:0;transform:perspective(600px) rotateX(88deg)}}
+@media (prefers-reduced-motion:no-preference){
+  .bt header{animation:bt-drop .5s .2s ease-out both}
+  .bt .pc-bar{transform-origin:50% 100%;animation:bt-stand .55s 1.8s cubic-bezier(.3,1.5,.6,1) both}
+  .bt .pc-message{animation:bt-drop .5s 2.1s both}
+}
+@media (prefers-reduced-motion:reduce){.bt::before,body:has(.bt:not([hidden])) nav,body:has(.bt:not([hidden]))::after{animation:none}}
+.bt>:not(.pc-booth){position:relative;z-index:1}
+.bt header h2,.bt .pc-message,.bt .pc-what,.bt .pc-clock{color:#f3ead6}
+.bt .pc-clock:empty{display:none}
+.bt .pc-what select{background:#efe4cc;color:var(--ink)}
+.bt header,.bt .pc-bar{filter:brightness(.86)}
+body:has(.bt:not([hidden])) nav{filter:brightness(.45);animation:bt-nav 2.2s ease-in-out both}
+/* The torn paper around the page goes down with the rest. */
+body:has(.bt:not([hidden]))::after{filter:brightness(.22);animation:bt-frame 2.2s ease-in-out both}
+@keyframes bt-nav{from{filter:brightness(1)}}
+@keyframes bt-frame{from{filter:brightness(1)}}
+/* Where the photo is placed in its little frame. */
+.bt-framer p{margin:0;color:#f3ead6;font:700 26px/1 var(--hand)}
+.bt-framer canvas{width:min(70vw,300px,calc((100vh - 230px) * .735));height:auto;touch-action:none;cursor:grab;filter:drop-shadow(0 8px 18px #000a)}
+.bt-framer canvas:active{cursor:grabbing}
+.bt-framer .pc-zoom{color:#f3ead6}
+.bt-framer input[type=range]{width:min(60vw,260px)}
+.bt input.pc-caption{height:auto;border:0;border-radius:0;background:var(--card-kraft) center/100% 100%;font:700 23px/1 var(--hand);color:var(--ink);padding:12px 16px}
+@media (max-width:820px){.bt .pc-stage{width:100%}}
 .pc[hidden],.pc [hidden]{display:none!important}
 .pc{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;color:var(--ink);font-family:var(--hand)}
 .pc header{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(100%,1200px);margin-top:clamp(18px,4vh,40px)}
@@ -549,6 +588,7 @@ body[data-view=carte] #choose>:is(h1:not(.pb-head),.cards),#choose.popped>:is(.p
   <div id="cover" aria-hidden="true"></div>
   <div id="stage"><div id="modules"></div>
   <p id="about" class="paper"></p></div>
+  <button id="battle" type="button" hidden>La battle</button>
   <div id="notebook" class="paper"><h3>Mes réglages</h3><div id="presets"></div>
     <button id="save">Enregistrer</button><button id="saveas">Enregistrer sous…</button>
     <div class="pair"><button id="revert">Revenir</button><button id="delpreset">Supprimer</button></div>

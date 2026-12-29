@@ -30,6 +30,8 @@ import bookHalf from '../../assets/carnet/popup-half.webp';
 import {createActivity} from '../core/activity.js';
 import {sprite} from './guitarist.js';
 import {createPostcard} from './postcard.js';
+import {createBattle} from './battle.js';
+import {canBattle} from './battlesound.js';
 
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter(Boolean)); return e; };
 // Each page's own little character, drawn straight on the back page.
@@ -66,8 +68,10 @@ export function createPopbook(root, app) {
   const plug = button('Brancher ma guitare', () => app.power(), 'go');
   const postcard = createPostcard(root, app);
   const send = button('Créer ma carte postale', () => postcard.open({page: pages[at], index: at, art: art().guitar, doodle: FRIENDS[pages[at].id], chosen: soundOf(at)}), 'go');
+  const battle = createBattle(root, app);
+  const duel = button('La battle', () => battle.open({page: pages[at], art: art().guitar, onClose: () => { if (!opened) return; lid.replaceChildren(...backdrop(at, soundOf(at))); fillTray(); }}), 'go');
   const bar = el('div', {className: 'pb-bar'},
-    button('← Page', () => turnTo(at - 1)), plug, send, button('Refermer', () => fold()), button('Page →', () => turnTo(at + 1)));
+    button('← Page', () => turnTo(at - 1)), plug, duel, send, button('Refermer', () => fold()), button('Page →', () => turnTo(at + 1)));
   const names = pages.map((p, i) => el('button', {type: 'button', textContent: p.artist, onclick: () => turnTo(i)}));
   const list = el('nav', {className: 'pb-list'}, el('h2', {textContent: 'Guitaristes'}), el('div', {}, ...names));
   list.setAttribute('aria-label', 'Choisir un guitariste');
@@ -109,6 +113,7 @@ export function createPopbook(root, app) {
     lid.replaceChildren(...backdrop(at, sound));
     floor.src = narrow.matches ? cardTall : card;
     figure.load(art().guitar);
+    duel.hidden = !canBattle(p.id);
     canvas.setAttribute('aria-label', `${p.artist} dessiné, qui joue avec vous`);
     fillTray();
     names.forEach((n, i) => { n.classList.toggle('sel', i === at); n.setAttribute('aria-current', i === at); });
@@ -215,7 +220,7 @@ export function createPopbook(root, app) {
   closed.onclick = open;
   narrow.addEventListener('change', () => opened && dress());
   addEventListener('keydown', e => {
-    if (!opened || document.body.dataset.view !== 'carte' || postcard.opened || e.target.closest?.('input,select,textarea')) return;
+    if (!opened || document.body.dataset.view !== 'carte' || postcard.opened || battle.opened || e.target.closest?.('input,select,textarea')) return;
     if (e.key === 'ArrowRight') turnTo(at + 1);
     else if (e.key === 'ArrowLeft') turnTo(at - 1);
     else if (e.key === 'Escape') fold();
@@ -247,5 +252,10 @@ export function createPopbook(root, app) {
     last = now;
     requestAnimationFrame(tick);
   }
-  return {open, close, get opened() { return opened; }};
+  // The battle started from the guitarist's own page: it takes the whole screen, and leads back there.
+  function fight(page, onClose) {
+    root.classList.add('dueling');
+    battle.open({page, art: app.art[page.id].guitar, from: 'sons', onClose: left => { root.classList.remove('dueling'); onClose(left); }});
+  }
+  return {open, close, fight, get opened() { return opened; }};
 }

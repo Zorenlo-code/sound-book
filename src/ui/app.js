@@ -22,6 +22,8 @@ import gilmourSprite from '../../assets/carnet/guitarist-gilmour.webp';
 import {turnPage, isTurning} from './turn.js';
 import {renderChooser} from './chooser.js';
 import {createPopbook} from './popbook.js';
+import {canBattle} from './battlesound.js';
+import {makeVoice} from './battlesound.js';
 import pageHome from '../../assets/carnet/page-home.webp';
 import pageHomeTall from '../../assets/carnet/page-home-tall.webp';
 import pageHomeFrame from '../../assets/carnet/page-home-frame.webp';
@@ -261,6 +263,7 @@ function showPage(page) {
   if (shownPage === page.id) return;
   shownPage = page.id;
   document.body.dataset.page = page.id;
+  $('battle').hidden = !canBattle(page.id);
   document.documentElement.style.setProperty('--page', `url(${ART[page.id].background})`);
   document.documentElement.style.setProperty('--page-frame', `url(${ART[page.id].frame})`);
   characters.show(ART[page.id]);
@@ -794,6 +797,17 @@ const opened = PAGES.find(p => p.id === local.get('page'));
 if (opened) current = structuredClone(complete(builtin(opened.sound)));
 renderSounds(); renderTracks(); listSongs();
 const tuner = createTuner({guitar: () => live, quiet, rate: () => ctx.sampleRate});
+// From a guitarist's page: the battle takes the screen over, and hands the page back on leaving.
+$('battle').onclick = () => {
+  const page = PAGES.find(p => p.id === shownPage);
+  document.body.setAttribute('data-choose', '');
+  popbook.fight(page, left => {
+    // « Les sons » and « Carte pop-up » have their own front page; everywhere else gets its usual one back.
+    if (left && ['sons', 'carte'].includes(document.body.dataset.view)) return;
+    document.body.removeAttribute('data-choose');
+    scrollTo({top: 0});
+  });
+};
 // « Les sons » in the menu leads to the front page.
 addEventListener('sg:home', () => document.body.hasAttribute('data-choose') ? popbook.close() : turnPage(() => { document.body.dataset.view = 'sons'; document.body.setAttribute('data-choose', ''); scrollTo({top: 0}); }));
 // « Carte postale » has the front page's paper, with the pop-up notebook alone on it: it opens by itself.
@@ -804,8 +818,11 @@ const popbook = createPopbook($('choose'), {pages: PAGES, art: ART, current: () 
   // One's own sounds can go with any guitarist, on a postcard for instance.
   sounds: page => [...allPresets().filter(p => p.own || pageOf(p) === page), ...(draft() ? [draft()] : [])].map(complete),
   select: preset => { current = structuredClone(complete(preset)); renderSounds(); applyPreset(); },
+  // Every sound the player has saved, whichever guitarist it was started from.
+  saved: () => saved.map(complete),
+  getFile: async id => (await store.get('files', id))?.data ?? null,
   level: inputLevel, threshold: () => sensitivity, live: () => !!live, power: () => $('start').click(),
   ctx: () => ctx, nodes: () => ({engine, looper}), latency: latencySamples});
 Promise.all([store.all('presets'), store.all('files')]).then(([p, f]) => { saved = p; files = f; renderSounds(); receiveFromAddress(); });
 // Used by test/levels.py to render sounds offline.
-window.studio = {createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};
+window.studio = {makeVoice, createEngine, presets: BUILTINS, amps: AMPS, complete, nodes: () => ({ctx, engine, live, tracks})};

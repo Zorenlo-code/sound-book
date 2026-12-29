@@ -19,7 +19,7 @@ const text = {
 };
 const out = await esbuild.build({
   entryPoints: ['src/ui/app.js'], bundle: true, jsx: 'automatic', define: {'process.env.NODE_ENV': '"production"'}, format: 'iife', write: false, minify: true, plugins: [text],
-  loader: {'.nam': 'text', '.wav': 'binary', '.webp': 'dataurl', '.svg': 'dataurl', '.wasm': 'binary'}, logOverride: {'empty-import-meta': 'silent'}, charset: 'utf8',
+  loader: {'.nam': 'text', '.wav': 'binary', '.flac': 'binary', '.webp': 'dataurl', '.svg': 'dataurl', '.wasm': 'binary'}, logOverride: {'empty-import-meta': 'silent'}, charset: 'utf8',
 });
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = (family, weight, file, format) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/${format};base64,${readFileSync(file).toString('base64')}) format('${format === 'ttf' ? 'truetype' : format}')}`;

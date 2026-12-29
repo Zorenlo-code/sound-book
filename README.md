@@ -40,6 +40,7 @@ Le projet est distribué sous **GPL v3** (fichier `LICENSE`).
 - Captures d'amplis JCM2000, JVM, Twin Reverb, Mark IV, ENGL, Orange, Laney, Sovtek : [pelennor2170/NAM_models](https://github.com/pelennor2170/NAM_models), GPL v3.
 - Captures des amplis Peavey 5150, Peavey JSX (Helga B), Vox AC15 (Phillipe P), Friedman Dirty Shirley (Sascha S), Marshall JCM900 (Tim R) et des pédales TS9 (Tim R), OD808, SD-1 (Phillipe P), DS-1, Klon (Keith B), HM-2 (Peter N) : [pelennor2170/NAM_models](https://github.com/pelennor2170/NAM_models), GPL v3.
 - Moteur, autres captures (Deluxe Reverb, JCM800, AC10, Dumble, JC-120, 5150) et réponses impulsionnelles : [tone-3000/neural-amp-modeler-wasm](https://github.com/tone-3000/neural-amp-modeler-wasm), licence MIT (`assets/LICENSE-nam`).
+- Notes de guitare de la battle : « Electric Guitar FSBS (direct) », [FreePats](http://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html), CC0 (domaine public).
 - Police Caveat : SIL Open Font License (`assets/carnet/OFL-caveat.txt`).
 
 Projet personnel, sans lien avec les artistes, les titres ou les marques cités : ces noms servent seulement à décrire le son recherché.

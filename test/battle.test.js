@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {STYLES, phrase, renderPhrase, createTurn, noteName, turnAt, pitchAt, rise, INTRO, dusk, panCrop} from '../src/core/battle.js';
+import {STYLES, phrase, renderPhrase, createCrowd, createTurn, noteName, turnAt, pitchAt, rise, INTRO, dusk, panCrop} from '../src/core/battle.js';
 import {lick} from '../src/core/licks.js';
 import {PAGES} from '../src/core/notebook.js';
 import {BUILTINS} from '../src/core/presets.js';
@@ -85,7 +85,7 @@ test('rendering uses the nearest recorded note, retuned, and stays within full s
 });
 test('the turn is over only after the player has played and then stopped', () => {
   const turn = createTurn({silenceMs: 2000});
-  for (let t = 0; t < 10000; t += 20) assert.equal(turn.feed(0, 0.02, t), false, 'waits as long as nothing is played');
+  for (let t = 0; t < 10000; t += 20) assert.equal(turn.feed(0, 0.02, t), false, 'leaves time to think');
   for (let t = 10000; t < 12000; t += 20) assert.equal(turn.feed(0.1, 0.02, t), false);
   for (let t = 12000; t < 13900; t += 20) assert.equal(turn.feed(0.001, 0.02, t), false, 'a short breath is not the end');
   assert.equal(turn.feed(0.001, 0.02, 14100), true);
@@ -135,4 +135,106 @@ test('dragging the photo moves it with the finger, never past its edges', () => 
   assert.equal(crop.y, 0.5, 'nothing to move where the photo only just fits');
   panCrop(crop, 1000, -1000, 300, 300);
   assert.deepEqual([crop.x, crop.y], [0, 1]);
+});
+
+const seeds = Array.from({length: 200}, (_, i) => i + 1);
+test('his playing never leaves a hole: each note lasts until the next one', () => {
+  for (const [id, s] of Object.entries(STYLES)) for (const seed of seeds) {
+    const {notes, seconds} = phrase(s, seed);
+    assert.ok(notes[0].at < 0.15, `${id}: starts late`);
+    notes.forEach((n, i) => {
+      assert.ok(n.dur <= 2.2, `${id}, seed ${seed}: a note of ${n.dur.toFixed(1)} s dies away before its end`);
+      const next = i + 1 < notes.length ? notes[i + 1].at : seconds;
+      assert.ok(next - (n.at + n.dur) <= 0.25, `${id}, seed ${seed}: hole of ${(next - n.at - n.dur).toFixed(2)} s`);
+    });
+  }
+});
+test('he improvises: from one time to the next, another theme', () => {
+  for (const [id, s] of Object.entries(STYLES)) {
+    const all = seeds.map(seed => phrase(s, seed).notes.map(n => n.midi));
+    assert.ok(new Set(all.map(String)).size >= 195, `${id}: phrases repeat`);
+    assert.ok(new Set(all.map(m => String(m.slice(0, 5)))).size >= 80, `${id}: it often starts the same way`);
+  }
+});
+test('what he improvises stays in his scale and on the neck, and comes home', () => {
+  for (const [id, s] of Object.entries(STYLES)) for (const seed of seeds) {
+    const {notes} = phrase(s, seed), pc = midi => ((midi - s.root) % 12 + 12) % 12;
+    for (const n of notes) {
+      assert.ok(s.scale.includes(pc(n.midi + (n.release ? 0 : n.bend))) || n.bend === 1, `${id}, seed ${seed}: ${n.midi - s.root} bend ${n.bend}`);
+      assert.ok(n.midi >= 40 && n.midi + Math.max(0, ...n.chord ?? []) <= 88, `${id}: ${n.midi}`);
+    }
+    const last = notes.at(-1);
+    assert.equal(pc(last.midi + last.bend), 0, `${id}, seed ${seed}: does not end on the root`);
+  }
+});
+
+// A player's level, frame by frame: `shape(ms)`; returns when the turn ended.
+const ends = (turn, shape, until = 30000) => { for (let t = 0; t < until; t += 20) if (turn.feed(shape(t), 0.018, t)) return t; return null; };
+test('he takes over even when the pickups hum louder than the threshold', () => {
+  const at = ends(createTurn({floor: 0.03}), t => t > 1000 && t < 4000 ? 0.15 + 0.05 * (t % 300 < 40) : 0.03);
+  assert.ok(at > 4000 && at < 6500, `${at}`);
+});
+test('he hears a player who plays softly', () => {
+  const at = ends(createTurn({floor: 0.001}), t => t > 1000 && t < 4000 ? 0.012 : 0.001);
+  assert.ok(at > 4000 && at < 6500, `${at}`);
+});
+test('a last note left ringing does not hold him back', () => {
+  const at = ends(createTurn({floor: 0.001}), t => t < 1000 ? 0.001 : t < 3000 ? 0.15 : 0.15 * Math.exp(-(t - 3000) / 4000));
+  assert.ok(at > 4000 && at < 8000, `${at}`);
+});
+test('he does not cut a player who keeps picking', () => {
+  assert.equal(ends(createTurn({floor: 0.001}), t => 0.15 * Math.exp(-(t % 600) / 500)), null);
+});
+test('if he hears nothing at all, he ends up playing anyway', () => {
+  const at = ends(createTurn({floor: 0.001}), () => 0.001);
+  assert.ok(at >= 14000 && at <= 16000, `${at}`);
+});
+
+test('a string is picked again before it dies: no long run of slurs, none after a muted note', () => {
+  for (const [id, s] of Object.entries(STYLES)) for (const seed of seeds) {
+    const {notes} = phrase(s, seed);
+    let picked = notes[0];
+    notes.forEach((n, i) => {
+      if (!i || !n.slur) { picked = n; return; }
+      assert.ok(!picked.mute, `${id}, seed ${seed}: slur after a muted note`);
+      assert.ok(n.at + n.dur - picked.at <= 1.5, `${id}, seed ${seed}: one pick for ${(n.at + n.dur - picked.at).toFixed(1)} s`);
+    });
+  }
+});
+
+// ---------- the crowd ----------
+const gig = (crowd, side, level, seconds, every, from = 0) => {
+  const seen = [];
+  for (let ms = from; ms < from + seconds * 1000; ms += 20)
+    seen.push(crowd.feed(side, level, every > 0 && (ms - from) % every === 0, ms));
+  return seen;
+};
+const changes = seen => seen.filter((s, i) => i && s.pose !== seen[i - 1].pose).length;
+
+test('crowd: still in silence', () => {
+  const seen = gig(createCrowd(), null, 0, 2, 0);
+  assert.ok(seen.every(s => s.pose === 0 && s.jump === 0));
+});
+test('crowd: moves with each note, whether he plays loud or the guitar is weak', () => {
+  for (const level of [0.2, 0.012]) {
+    const seen = gig(createCrowd(), 'me', level, 4, 400);
+    assert.ok(changes(seen) >= 8, `level ${level}: ${changes(seen)} changes of pose`);
+    assert.ok(Math.max(...seen.map(s => s.jump)) > 22, `level ${level}: hardly jumps`);
+    assert.ok(seen.some(s => s.pose === 2), `level ${level}: never all arms up`);
+  }
+});
+test('crowd: jumps less on soft notes after loud ones, and calms down afterwards', () => {
+  const crowd = createCrowd();
+  const loud = gig(crowd, 'me', 0.2, 2, 400), soft = gig(crowd, 'me', 0.04, 2, 400, 2000);
+  assert.ok(Math.max(...soft.slice(20).map(s => s.jump)) < Math.max(...loud.map(s => s.jump)) * 0.75);
+  assert.ok(soft.slice(20).every(s => s.pose !== 2), 'arms all up on soft notes');
+  const after = gig(crowd, null, 0, 2, 0, 4000);
+  assert.deepEqual(after.at(-1), {pose: 0, jump: 0});
+});
+test('crowd: does not flicker on very fast playing', () => {
+  assert.ok(changes(gig(createCrowd(), 'him', 0.2, 2, 60)) <= 11);
+});
+test('crowd: cheers when the battle is over', () => {
+  const seen = gig(createCrowd(), 'done', 0, 3, 0);
+  assert.ok(changes(seen) >= 5 && seen.some(s => s.pose === 2));
 });
